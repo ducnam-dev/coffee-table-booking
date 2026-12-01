@@ -1,29 +1,55 @@
+from typing import Optional, List
 from fastapi import APIRouter
 from pydantic import BaseModel
-from typing import Optional, List
 from database import db
+from booking_rules import (
+    enrich_table,
+    expire_overdue_reservations,
+    get_available_tables_for_slot,
+)
 
 router = APIRouter(prefix="/api/ai", tags=["ai"])
 
+AREA_LABELS = {
+    "INDOOR": "Trong nhà",
+    "OUTDOOR": "Sân vườn",
+    "BALCONY": "Gác lửng / Ban công",
+    "VIP": "Phòng VIP",
+}
+
 
 class AIRecommendRequest(BaseModel):
-    purpose: Optional[str] = None  # làm việc, hẹn hò, học nhóm, gia đình, thư giãn
+    purpose: Optional[str] = None
     guestCount: Optional[int] = 2
-    preference: Optional[str] = None  # mô tả tâm trạng / sở thích từ app
+    preference: Optional[str] = None
     budget: Optional[int] = 100000
+    reservationDate: Optional[str] = None
+    reservationTime: Optional[str] = None
 
 
 class AIRecommendResponse(BaseModel):
     aiMessage: str
     moodAnalysis: str
     baristaTip: str
-    recommendedTable: dict
+    recommendedTable: Optional[dict] = None
+    recommendedTables: List[dict] = []
+    availableTables: List[dict] = []
+    availabilityMessage: Optional[str] = None
     recommendedDrinks: List[dict]
     suitabilityScore: int
 
 
 def _match_drinks(available_menu: List[dict], query: str, budget: int) -> tuple[List[dict], str, str, List[str], str]:
-    """Chọn đồ uống từ menu thực tế trong DB theo từ khóa ngữ cảnh và mức giá."""
+    """Chọn đồ uống từ menu thực tế trong DB theo từ khóa ngữ cảnh và mức giá (không bịa món/giá)."""
+    if not available_menu:
+        return (
+            [],
+            "Hiện thực đơn tạm thời chưa có món sẵn sàng.",
+            "Vui lòng liên hệ nhân viên quán để kiểm tra thực đơn hôm nay.",
+            [],
+            "50% đường",
+        )
+
     candidates = [m for m in available_menu if (m.get("price") or 0) <= budget] or available_menu
 
     if any(k in query for k in ("tỉnh", "tập trung", "cà phê", "làm việc", "học", "mệt")):
@@ -51,8 +77,8 @@ def _match_drinks(available_menu: List[dict], query: str, budget: int) -> tuple[
         notes = ["Béo ngậy", "Thơm mịn", "Ngọt dịu"]
         sweetness = "70% đường"
     else:
-        mood = "Pam AI đã phân tích nhu cầu của bạn và chọn ra những món được yêu thích nhất hiện có trong thực đơn."
-        tip = "Bạn có thể tùy chỉnh thêm mức đường, đá và topping trực tiếp khi đặt trước để hợp khẩu vị riêng."
+        mood = "Pam AI đã phân tích nhu cầu của bạn và chọn ra những món thực tế phù hợp nhất từ thực đơn."
+        tip = "Bạn có thể tăng giảm số lượng món ngay bên dưới trước khi bấm Đặt bàn."
         keywords = ()
         notes = ["Được yêu thích", "Dễ uống", "Hài hòa"]
         sweetness = "50% đường"
@@ -69,7 +95,7 @@ def _match_drinks(available_menu: List[dict], query: str, budget: int) -> tuple[
     enriched_drinks = [
         {
             **m,
-            "reason": m.get("description") or f"Thức uống thuộc nhóm {m.get('category', 'đặc sản')} phù hợp với tâm trạng hiện tại của bạn.",
+            "reason": m.get("description") or f"Thức uống thuộc nhóm {m.get('category', 'đặc sản')} hiện có tại quán.",
             "flavorNotes": notes,
             "suggestedSweetness": sweetness,
         }
@@ -78,64 +104,129 @@ def _match_drinks(available_menu: List[dict], query: str, budget: int) -> tuple[
     return enriched_drinks, mood, tip, notes, sweetness
 
 
+def _rank_available_tables(
+    available_tables: List[dict],
+    query: str,
+    guest_count: int,
+    norm_time: str,
+) -> List[dict]:
+    """Xếp hạng và giải thích lý do dựa trên danh sách bàn THẬT còn trống & đủ chỗ."""
+    wants_work = any(k in query for k in ("làm việc", "học", "tập trung", "laptop", "ổ cắm", "tỉnh"))
+    wants_window = any(k in query for k in ("hẹn hò", "cặp đôi", "cửa sổ", "ngắm", "yên tĩnh", "bánh"))
+    wants_outdoor = any(k in query for k in ("sân vườn", "thoáng", "mát", "ngoài trời", "thư giãn"))
+    wants_vip = any(k in query for k in ("vip", "riêng", "họp nhóm", "gia đình", "tiệc"))
+
+    scored = []
+    for raw in available_tables:
+        t = enrich_table(raw)
+        cap = int(t.get("capacity") or 2)
+        area_code = t.get("area", "INDOOR")
+        area_label = AREA_LABELS.get(area_code, "Trong nhà")
+        reasons: List[str] = []
+        score = 0
+
+        if wants_work and t.get("hasPowerOutlet"):
+            score += 4
+            reasons.append("Có ổ cắm điện tiện làm việc/học")
+        if wants_window and t.get("isWindowView"):
+            score += 4
+            reasons.append("View cửa sổ sáng thoáng")
+        if wants_outdoor and area_code == "OUTDOOR":
+            score += 4
+            reasons.append("Không gian sân vườn thoáng mát")
+        if wants_vip and area_code == "VIP":
+            score += 4
+            reasons.append("Khu vực riêng tư, rộng rãi")
+
+        seat_diff = cap - guest_count
+        if seat_diff == 0:
+            score += 3
+            reasons.append(f"Vừa đúng {guest_count} chỗ")
+        elif seat_diff <= 2:
+            score += 2
+            reasons.append(f"Thoải mái cho {guest_count} người ({cap} chỗ)")
+        else:
+            reasons.append(f"Đủ rộng cho {guest_count} người ({cap} chỗ)")
+
+        if not reasons:
+            reasons.append(f"Khu vực {area_label.lower()}")
+        if t.get("hasPowerOutlet") and "ổ cắm" not in " ".join(reasons).lower():
+            reasons.append("Có ổ cắm điện")
+        if t.get("isWindowView") and "cửa sổ" not in " ".join(reasons).lower():
+            reasons.append("View cửa sổ")
+
+        reasons.append(f"Còn trống lúc {norm_time}")
+        scored.append((
+            -score,
+            seat_diff,
+            int(t.get("id") or 0),
+            {
+                **t,
+                "areaLabel": area_label,
+                "suggestReason": " • ".join(reasons),
+            },
+        ))
+
+    scored.sort(key=lambda x: (x[0], x[1], x[2]))
+    return [entry[3] for entry in scored]
+
+
 @router.post("/recommend", response_model=AIRecommendResponse)
 def get_ai_recommendation(req: AIRecommendRequest):
-    tables = db.data.get("tables", [])
-    menu = db.data.get("menu", [])
+    expire_overdue_reservations()
+    with db.lock:
+        menu = list(db.data.get("menu", []))
     available_menu = [m for m in menu if m.get("available", True)]
 
     query = f"{req.purpose or ''} {req.preference or ''}".strip().lower()
     raw_intent = (req.preference or req.purpose or "thưởng thức tại quán").strip()
-    guest_count = req.guestCount or 2
+    guest_count = max(1, int(req.guestCount or 2))
     budget = req.budget or 100000
-
-    # AI Heuristic matching bàn phù hợp
-    best_table = None
-    if any(k in query for k in ("làm việc", "học", "tập trung", "tỉnh")):
-        for t in tables:
-            if t.get("hasSocket") and t.get("status") == "AVAILABLE":
-                best_table = t
-                break
-        ai_message = (
-            f"Pam AI gợi ý: Với nhu cầu '{raw_intent}' cho {guest_count} người, "
-            f"tôi đã chọn bàn có ổ cắm điện và không gian yên tĩnh để bạn tập trung hiệu quả nhất."
-        )
-    elif any(k in query for k in ("hẹn hò", "cặp đôi", "bánh ngọt", "cửa sổ")):
-        for t in tables:
-            if t.get("isNearWindow") and t.get("status") == "AVAILABLE":
-                best_table = t
-                break
-        ai_message = (
-            f"Pam AI gợi ý: Góc bàn cạnh cửa sổ ánh sáng dịu nhẹ rất phù hợp cho '{raw_intent}'."
-        )
-    elif any(k in query for k in ("sân vườn", "thoáng", "mát", "giải nhiệt", "thư giãn")):
-        for t in tables:
-            if t.get("isOutdoor") and t.get("status") == "AVAILABLE":
-                best_table = t
-                break
-        ai_message = (
-            "Pam AI gợi ý: Không gian sân vườn xanh mát ngoài trời giúp bạn thư giãn và thoải mái trò chuyện."
-        )
-    else:
-        for t in tables:
-            if t.get("seats", 2) >= guest_count and t.get("status") == "AVAILABLE":
-                best_table = t
-                break
-        ai_message = f"Pam AI gợi ý: Vị trí bàn phù hợp cho '{raw_intent}' ({guest_count} khách)."
-
-    if not best_table:
-        best_table = next((t for t in tables if t.get("status") == "AVAILABLE"), None)
-    if not best_table:
-        best_table = tables[0] if tables else {"id": 1, "name": "Bàn 01 (Cửa sổ)", "seats": 2, "type": "Phòng lạnh"}
 
     recommended_drinks, mood_analysis, barista_tip, _, _ = _match_drinks(available_menu, query, budget)
 
+    recommended_tables: List[dict] = []
+    available_tables: List[dict] = []
+    best_table: Optional[dict] = None
+    availability_message: Optional[str] = None
+
+    if req.reservationDate and req.reservationTime:
+        clean_date, norm_time, _, free_tables = get_available_tables_for_slot(
+            req.reservationDate,
+            req.reservationTime,
+            guest_count,
+        )
+        ranked = _rank_available_tables(free_tables, query, guest_count, norm_time)
+        available_tables = ranked
+        recommended_tables = ranked[:3]
+        best_table = recommended_tables[0] if recommended_tables else None
+        if recommended_tables:
+            ai_message = (
+                f"Pam AI tìm thấy {len(available_tables)} bàn còn trống phù hợp cho {guest_count} người "
+                f"lúc {norm_time} ngày {clean_date[8:10]}/{clean_date[5:7]}/{clean_date[:4]}. "
+                f"Bạn có thể chọn bàn gợi ý hoặc xem toàn bộ bàn trống phù hợp."
+            )
+            availability_message = f"Có {len(available_tables)} bàn trống đủ {guest_count} chỗ trong khung giờ {norm_time}."
+        else:
+            ai_message = (
+                f"Hiện không còn bàn trống nào đủ {guest_count} chỗ vào lúc {norm_time} "
+                f"ngày {clean_date[8:10]}/{clean_date[5:7]}/{clean_date[:4]}. Vui lòng chọn khung giờ khác hoặc điều chỉnh số người."
+            )
+            availability_message = ai_message
+    else:
+        ai_message = (
+            f"Pam AI đã chọn các thức uống thực tế phù hợp cho nhu cầu '{raw_intent}'. "
+            f"Bạn chọn món bên dưới rồi bấm Đặt bàn để chọn khung giờ và bàn trống thực tế nhé."
+        )
+
     return AIRecommendResponse(
         aiMessage=ai_message,
-        moodAnalysis=f"{mood_analysis} Gợi ý bàn: {best_table.get('name', 'Bàn 01')}.",
+        moodAnalysis=mood_analysis,
         baristaTip=barista_tip,
         recommendedTable=best_table,
+        recommendedTables=recommended_tables,
+        availableTables=available_tables,
+        availabilityMessage=availability_message,
         recommendedDrinks=recommended_drinks,
-        suitabilityScore=98,
+        suitabilityScore=98 if recommended_drinks else 0,
     )
-

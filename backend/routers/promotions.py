@@ -2,19 +2,20 @@ import time
 from typing import List, Optional
 from fastapi import APIRouter, HTTPException, Depends
 from schemas import Promotion, PromotionCreate, PromotionValidateRequest, PromotionValidateResponse
-from database import db
+from database import db, now_iso, sort_newest_first, VN_TZ
+from datetime import datetime
 from middleware import require_role
 
 router = APIRouter(prefix="/api/promotions", tags=["promotions"])
 
 @router.get("", response_model=List[Promotion])
 def get_all_promotions():
-    return db.data.get("promotions", [])
+    return sort_newest_first(db.data.get("promotions", []))
 
 @router.get("/active", response_model=List[Promotion])
 def get_active_promotions():
-    promos = db.data.get("promotions", [])
-    return [p for p in promos if p.get("isActive", True)]
+    promos = [p for p in db.data.get("promotions", []) if p.get("isActive", True)]
+    return sort_newest_first(promos)
 
 def evaluate_promotion(code: str, order_value: int) -> dict:
     """Kiểm tra mã khuyến mãi và tính số tiền được giảm. Lỗi -> HTTPException 400/404."""
@@ -29,7 +30,8 @@ def evaluate_promotion(code: str, order_value: int) -> dict:
         raise HTTPException(status_code=400, detail=f"Mã {clean} đang tạm ngưng áp dụng")
 
     valid_until = promo.get("validUntil") or ""
-    if valid_until and valid_until < time.strftime("%Y-%m-%d"):
+    today_vn = datetime.now(VN_TZ).strftime("%Y-%m-%d")
+    if valid_until and valid_until < today_vn:
         raise HTTPException(status_code=400, detail=f"Mã {clean} đã hết hạn ({valid_until})")
 
     min_order = promo.get("minOrderValue") or 0
@@ -79,7 +81,8 @@ def create_promotion(data: PromotionCreate, current_user: dict = Depends(require
         "maxDiscount": data.maxDiscount,
         "minOrderValue": data.minOrderValue,
         "validUntil": data.validUntil or "2026-12-31",
-        "isActive": data.isActive
+        "isActive": data.isActive,
+        "createdAt": now_iso(),
     }
     promos.insert(0, new_promo)
     db.save()

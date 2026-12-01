@@ -15,8 +15,8 @@ import { useResponsive } from '../../theme/responsive';
 import { AnimatedScaleButton } from '../../components/AnimatedScaleButton';
 import { FadeInView } from '../../components/FadeInView';
 import { AuthPresenter, AuthViewInterface } from '../../presenters/AuthPresenter';
-import { useAppDispatch } from '../../store';
-import { setUser } from '../../store/slices/authSlice';
+import { useAppDispatch, useAppSelector } from '../../store';
+import { enterGuestBrowse, setUser } from '../../store/slices/authSlice';
 import { User } from '../../types';
 
 interface LoginViewProps {
@@ -25,6 +25,7 @@ interface LoginViewProps {
 
 export const LoginView: React.FC<LoginViewProps> = ({ navigation }) => {
   const dispatch = useAppDispatch();
+  const pendingReturnScreen = useAppSelector((state) => state.auth.pendingReturnScreen);
   const responsive = useResponsive();
   const usernameRef = useRef<React.ComponentRef<typeof TextInput>>(null);
   const passwordRef = useRef<React.ComponentRef<typeof TextInput>>(null);
@@ -86,6 +87,14 @@ export const LoginView: React.FC<LoginViewProps> = ({ navigation }) => {
           </FadeInView>
 
           <View style={styles.formCard}>
+            {pendingReturnScreen === 'AICoffeeAssistant' && (
+              <View style={styles.resumeNoticeBanner}>
+                <Ionicons name="information-circle-outline" size={18} color={colors.primaryDark} />
+                <Text style={styles.resumeNoticeText}>
+                  Đăng nhập để hoàn tất đặt bàn. Món bạn chọn vẫn được giữ nguyên.
+                </Text>
+              </View>
+            )}
             <Text nativeID="login-username-label" style={styles.inputLabel}>
               Tên đăng nhập hoặc số điện thoại
             </Text>
@@ -209,6 +218,15 @@ export const LoginView: React.FC<LoginViewProps> = ({ navigation }) => {
               <Text style={styles.registerLinkText}>Đăng ký tài khoản</Text>
             </AnimatedScaleButton>
           </View>
+
+          <AnimatedScaleButton
+            onPress={() => dispatch(enterGuestBrowse())}
+            accessibilityLabel="Xem thực đơn và Pam AI trước khi đăng nhập"
+            style={styles.guestBrowseBtn}
+          >
+            <Ionicons name="sparkles-outline" size={16} color={colors.primaryDark} />
+            <Text style={styles.guestBrowseText}>Xem thực đơn & Pam AI trước</Text>
+          </AnimatedScaleButton>
         </View>
       </ScrollView>
     </KeyboardAvoidingView>
@@ -390,6 +408,35 @@ const styles = StyleSheet.create({
   },
   registerLinkText: {
     ...typography.bodyLarge,
+    color: colors.primaryDark,
+    fontWeight: '700',
+  },
+  resumeNoticeBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+    backgroundColor: colors.primarySubtle,
+    borderRadius: radius.md,
+    padding: spacing.sm,
+    marginBottom: spacing.md,
+  },
+  resumeNoticeText: {
+    ...typography.caption,
+    color: colors.primaryDark,
+    fontWeight: '700',
+    flex: 1,
+  },
+  guestBrowseBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.xs,
+    minHeight: 44,
+    marginTop: spacing.md,
+    paddingHorizontal: spacing.md,
+  },
+  guestBrowseText: {
+    ...typography.bodySmall,
     color: colors.primaryDark,
     fontWeight: '700',
   },

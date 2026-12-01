@@ -55,6 +55,9 @@ export const menuSlice = createSlice({
         }
       }
     },
+    hydrateCart: (state, action: PayloadAction<OrderItem[]>) => {
+      state.cart = Array.isArray(action.payload) ? action.payload : [];
+    },
     clearCart: (state) => {
       state.cart = [];
     },
@@ -71,6 +74,7 @@ export const {
   addToCart,
   removeFromCart,
   updateCartItemQuantity,
+  hydrateCart,
   clearCart,
   setLoading,
 } = menuSlice.actions;

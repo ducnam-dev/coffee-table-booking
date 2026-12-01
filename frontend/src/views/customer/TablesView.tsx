@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useCallback } from 'react';
 import {
   View,
   Text,
@@ -7,6 +7,7 @@ import {
   ActivityIndicator,
   Platform,
 } from 'react-native';
+import { useFocusEffect } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, radius, spacing, typography, shadows } from '../../theme/designTokens';
@@ -49,11 +50,11 @@ export const TablesView: React.FC<TablesViewProps> = ({ navigation }) => {
 
   const presenter = new TablesPresenter(viewCallbacks);
 
-  useEffect(() => {
-    if (tables.length === 0) {
+  useFocusEffect(
+    useCallback(() => {
       presenter.loadTables();
-    }
-  }, []);
+    }, [])
+  );
 
   const filteredTables = tables.filter(
     (t) => selectedArea === 'ALL' || t.area === selectedArea
@@ -416,6 +417,8 @@ const styles = StyleSheet.create({
   capacityText: {
     ...typography.caption,
     color: colors.textSecondary,
+    flex: 1,
+    flexShrink: 1,
   },
   description: {
     ...typography.caption,

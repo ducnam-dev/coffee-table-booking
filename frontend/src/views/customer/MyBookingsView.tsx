@@ -19,6 +19,7 @@ import { Badge, BadgeVariant } from '../../components/Badge';
 import { MyBookingsPresenter, MyBookingsViewInterface } from '../../presenters/MyBookingsPresenter';
 import { useAppDispatch, useAppSelector } from '../../store';
 import { setReservations, updateReservationStatusInStore } from '../../store/slices/bookingsSlice';
+import { formatDateDDMMYYYY } from '../../utils/dateTime';
 import { Reservation, ReservationStatus } from '../../types';
 
 interface MyBookingsViewProps {
@@ -71,8 +72,12 @@ export const MyBookingsView: React.FC<MyBookingsViewProps> = ({ navigation }) =>
         return { label: 'Đã xác nhận', variant: 'success' };
       case 'PENDING':
         return { label: 'Chờ duyệt', variant: 'warning' };
+      case 'REJECTED':
+        return { label: 'Bị từ chối', variant: 'danger' };
       case 'CANCELLED':
         return { label: 'Đã hủy', variant: 'danger' };
+      case 'NO_SHOW':
+        return { label: 'Khách không đến', variant: 'danger' };
       case 'COMPLETED':
         return { label: 'Hoàn thành', variant: 'info' };
     }
@@ -81,7 +86,7 @@ export const MyBookingsView: React.FC<MyBookingsViewProps> = ({ navigation }) =>
   const handleCancel = (booking: Reservation) => {
     Alert.alert(
       'Hủy Đặt Bàn',
-      `Bạn có chắc chắn muốn hủy đặt bàn ${booking.tableNumber} ngày ${booking.reservationDate}?`,
+      `Bạn có chắc chắn muốn hủy đặt bàn ${booking.tableNumber} ngày ${formatDateDDMMYYYY(booking.reservationDate) || 'Chưa rõ ngày'}?`,
       [
         { text: 'Không', style: 'cancel' },
         {
@@ -204,7 +209,7 @@ export const MyBookingsView: React.FC<MyBookingsViewProps> = ({ navigation }) =>
                     <View style={styles.detailCol}>
                       <Text style={styles.detailLabel}>NGÀY & GIỜ</Text>
                       <Text style={styles.detailVal}>
-                        {booking.reservationDate} lúc {booking.reservationTime}
+                        {formatDateDDMMYYYY(booking.reservationDate) || 'Chưa rõ ngày'} lúc {booking.reservationTime}
                       </Text>
                     </View>
                     <View style={styles.detailCol}>
@@ -224,9 +229,19 @@ export const MyBookingsView: React.FC<MyBookingsViewProps> = ({ navigation }) =>
 
                   <View style={styles.cardFooter}>
                     <View>
-                      <Text style={styles.footerLabel}>Tiền cọc giữ bàn:</Text>
+                      <Text style={styles.footerLabel}>Tạm tính tại quầy:</Text>
                       <Text style={styles.footerPrice}>
-                        {(booking.depositAmount || 50000).toLocaleString('vi-VN')} đ
+                        {(() => {
+                          const itemsSum = (booking.orderItems || []).reduce(
+                            (sum, i: any) => sum + Number(i.price ?? i.menuItem?.price ?? 0) * Number(i.quantity ?? 1),
+                            0
+                          );
+                          const total =
+                            typeof booking.totalAmount === 'number' && booking.totalAmount > 0
+                              ? booking.totalAmount
+                              : Math.max(0, itemsSum - (booking.discountAmount || 0));
+                          return `${total.toLocaleString('vi-VN')} đ`;
+                        })()}
                       </Text>
                     </View>
 

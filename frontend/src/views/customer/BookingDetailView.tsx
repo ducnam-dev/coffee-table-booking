@@ -13,6 +13,8 @@ import { useResponsive } from '../../theme/responsive';
 import { AnimatedScaleButton } from '../../components/AnimatedScaleButton';
 import { FadeInView } from '../../components/FadeInView';
 import { Badge, BadgeVariant } from '../../components/Badge';
+import { HOLD_POLICY_NOTE } from '../../utils/bookingRules';
+import { formatDateDDMMYYYY } from '../../utils/dateTime';
 import { Reservation, ReservationStatus } from '../../types';
 
 interface BookingDetailViewProps {
@@ -31,8 +33,12 @@ export const BookingDetailView: React.FC<BookingDetailViewProps> = ({ route, nav
         return { label: 'Đã xác nhận', variant: 'success' };
       case 'PENDING':
         return { label: 'Chờ duyệt', variant: 'warning' };
+      case 'REJECTED':
+        return { label: 'Bị từ chối', variant: 'danger' };
       case 'CANCELLED':
         return { label: 'Đã hủy', variant: 'danger' };
+      case 'NO_SHOW':
+        return { label: 'Khách không đến', variant: 'danger' };
       case 'COMPLETED':
         return { label: 'Hoàn thành', variant: 'info' };
     }
@@ -106,7 +112,9 @@ export const BookingDetailView: React.FC<BookingDetailViewProps> = ({ route, nav
             <View style={styles.infoGrid}>
               <View style={styles.infoCol}>
                 <Text style={styles.infoLabel}>NGÀY HẸN</Text>
-                <Text style={styles.infoValue}>{booking.reservationDate || 'Hôm nay'}</Text>
+                <Text style={styles.infoValue}>
+                  {formatDateDDMMYYYY(booking.reservationDate) || 'Chưa rõ ngày'}
+                </Text>
               </View>
               <View style={styles.infoCol}>
                 <Text style={styles.infoLabel}>GIỜ ĐẾN</Text>
@@ -132,6 +140,19 @@ export const BookingDetailView: React.FC<BookingDetailViewProps> = ({ route, nav
               </View>
             ) : null}
 
+            {(booking.status === 'PENDING' || booking.status === 'CONFIRMED') && (
+              <View style={styles.noteBox}>
+                <Text style={styles.noteLabel}>LƯU Ý GIỮ BÀN:</Text>
+                <Text style={styles.noteText}>{HOLD_POLICY_NOTE}</Text>
+              </View>
+            )}
+            {booking.cancelReason ? (
+              <View style={styles.noteBox}>
+                <Text style={[styles.noteLabel, { color: colors.danger }]}>LÝ DO HỦY:</Text>
+                <Text style={styles.noteText}>{booking.cancelReason}</Text>
+              </View>
+            ) : null}
+
             {/* Pre-ordered items summary */}
             {booking.orderItems && booking.orderItems.length > 0 && (
               <View style={styles.itemsBox}>
@@ -149,12 +170,27 @@ export const BookingDetailView: React.FC<BookingDetailViewProps> = ({ route, nav
               </View>
             )}
 
-            <View style={styles.depositRow}>
-              <Text style={styles.depositLabel}>Tiền cọc giữ bàn đã thanh toán:</Text>
-              <Text style={styles.depositValue}>
-                {(booking.depositAmount || 50000).toLocaleString('vi-VN')} đ
-              </Text>
-            </View>
+            {(() => {
+              const itemsSum = (booking.orderItems || []).reduce(
+                (sum, i: any) => sum + Number(i.price ?? i.menuItem?.price ?? 0) * Number(i.quantity ?? 1),
+                0
+              );
+              const payable =
+                typeof booking.totalAmount === 'number' && booking.totalAmount > 0
+                  ? booking.totalAmount
+                  : Math.max(0, itemsSum - (booking.discountAmount || 0));
+              return (
+                <View style={styles.depositRow}>
+                  <View style={{ flex: 1, marginRight: spacing.sm }}>
+                    <Text style={styles.depositLabel}>Tạm tính thanh toán tại quầy:</Text>
+                    <Text style={styles.payAtCounterHint}>Không thu cọc trước • Thanh toán khi đến quán</Text>
+                  </View>
+                  <Text style={styles.depositValue}>
+                    {payable > 0 ? `${payable.toLocaleString('vi-VN')} đ` : '0 đ (Miễn phí đặt bàn)'}
+                  </Text>
+                </View>
+              );
+            })()}
           </View>
         </FadeInView>
 
@@ -398,6 +434,11 @@ const styles = StyleSheet.create({
     ...typography.caption,
     fontWeight: '700',
     color: colors.espresso,
+  },
+  payAtCounterHint: {
+    ...typography.caption,
+    color: colors.textSecondary,
+    marginTop: 2,
   },
   depositValue: {
     ...typography.h3,

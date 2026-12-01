@@ -17,13 +17,16 @@ import { BentoCard } from '../../components/BentoCard';
 import { Badge } from '../../components/Badge';
 import { ReservationModel } from '../../models/ReservationModel';
 import { getApiErrorMessage } from '../../config/axiosClient';
+import { formatDateDDMMYYYY } from '../../utils/dateTime';
 import { Reservation, ReservationStatus } from '../../types';
 
 const STATUS_LABEL: Record<string, string> = {
   PENDING: 'Chờ duyệt',
   CONFIRMED: 'Đã duyệt',
   COMPLETED: 'Khách đã đến',
+  REJECTED: 'Đã từ chối',
   CANCELLED: 'Đã hủy',
+  NO_SHOW: 'Khách không đến',
 };
 
 export const AdminBookingsView: React.FC<{ navigation: any }> = ({ navigation }) => {
@@ -62,7 +65,11 @@ export const AdminBookingsView: React.FC<{ navigation: any }> = ({ navigation })
     }
   };
 
-  const filtered = reservations.filter((r) => filter === 'ALL' || r.status === filter);
+  const filtered = reservations.filter((r) => {
+    if (filter === 'ALL') return true;
+    if (filter === 'CANCELLED') return r.status === 'CANCELLED' || r.status === 'REJECTED';
+    return r.status === filter;
+  });
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
@@ -152,7 +159,7 @@ export const AdminBookingsView: React.FC<{ navigation: any }> = ({ navigation })
                       Bàn <Text style={{ fontWeight: '700' }}>{r.tableNumber}</Text> • {r.guestCount} người
                     </Text>
                     <Text style={styles.metaText}>
-                      {r.reservationDate} lúc {r.reservationTime}
+                      {formatDateDDMMYYYY(r.reservationDate) || 'Chưa rõ ngày'} lúc {r.reservationTime}
                     </Text>
                   </View>
 
@@ -161,9 +168,9 @@ export const AdminBookingsView: React.FC<{ navigation: any }> = ({ navigation })
                   ) : null}
 
                   <View style={styles.priceRow}>
-                    <Text style={styles.priceLabel}>Tiền cọc:</Text>
+                    <Text style={styles.priceLabel}>Tạm tính tại quầy:</Text>
                     <Text style={styles.priceVal}>
-                      {(r.depositAmount || 50000).toLocaleString('vi-VN')} đ
+                      {(r.totalAmount || 0).toLocaleString('vi-VN')} đ
                     </Text>
                   </View>
 
@@ -184,7 +191,7 @@ export const AdminBookingsView: React.FC<{ navigation: any }> = ({ navigation })
                         onPress={() =>
                           Alert.alert('Xác nhận từ chối', `Từ chối đơn đặt bàn của ${r.customerName}?`, [
                             { text: 'Hủy', style: 'cancel' },
-                            { text: 'Từ chối đơn', style: 'destructive', onPress: () => handleUpdateStatus(r.id, 'CANCELLED') },
+                            { text: 'Từ chối đơn', style: 'destructive', onPress: () => handleUpdateStatus(r.id, 'REJECTED') },
                           ])
                         }
                         style={[styles.rejectBtn, updatingId === r.id && styles.btnDisabled]}

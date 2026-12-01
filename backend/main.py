@@ -1,13 +1,38 @@
+from contextlib import asynccontextmanager
+import threading
 import uvicorn
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from routers import auth, tables, menu, reservations, users, ai, tracking, promotions
+from booking_rules import expire_overdue_reservations
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    expire_overdue_reservations()
+    stop_event = threading.Event()
+
+    def _watcher():
+        while not stop_event.wait(60):
+            try:
+                expire_overdue_reservations()
+            except Exception as err:
+                print("Error checking expired reservations:", err)
+
+    thread = threading.Thread(target=_watcher, daemon=True)
+    thread.start()
+    try:
+        yield
+    finally:
+        stop_event.set()
+
 
 app = FastAPI(
     title="Pam Coffee & Tea API (FastAPI Backend)",
     description="Hệ thống Backend RESTful API cho ứng dụng di động đặt bàn cà phê Pam Coffee & Tea",
-    version="1.0.0"
+    version="1.0.0",
+    lifespan=lifespan,
 )
 
 # Enable CORS for Mobile App and Web

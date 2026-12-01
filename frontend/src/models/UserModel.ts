@@ -1,106 +1,83 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { axiosClient, isOfflineError } from '../config/axiosClient';
+import { axiosClient, getApiErrorMessage, isOfflineError } from '../config/axiosClient';
 import { User } from '../types';
 
 const USER_STORAGE_KEY = 'current_user';
 const TOKEN_STORAGE_KEY = 'user_token';
 
-const DEMO_USERS: Record<string, User> = {
-  manager: {
-    id: 1,
-    username: 'manager',
-    email: 'manager@pamcoffee.vn',
-    fullName: 'Quản Lý Pam Coffee',
-    phone: '0901234567',
-    role: 'ROLE_MANAGER',
+const mapAuthUser = (data: any, fallbackUsername = ''): User => {
+  const isManager =
+    data.role === 'ROLE_MANAGER' ||
+    data.role === 'ROLE_ADMIN' ||
+    data.roles?.[0] === 'ROLE_MANAGER' ||
+    data.roles?.[0] === 'ROLE_ADMIN';
+
+  return {
+    id: data.id,
+    username: data.username || fallbackUsername,
+    email: data.email || '',
+    fullName: data.fullName || data.username || fallbackUsername,
+    phone: data.phone || '',
+    role: isManager ? 'ROLE_MANAGER' : 'ROLE_CUSTOMER',
     isActive: true,
-  },
-  admin: {
-    id: 1,
-    username: 'manager',
-    email: 'manager@pamcoffee.vn',
-    fullName: 'Quản Lý Pam Coffee',
-    phone: '0901234567',
-    role: 'ROLE_MANAGER',
-    isActive: true,
-  },
-  customer: {
-    id: 2,
-    username: 'customer',
-    email: 'customer@pamcoffee.vn',
-    fullName: 'Nguyễn Văn Khách',
-    phone: '0987654321',
-    role: 'ROLE_CUSTOMER',
-    isActive: true,
-  },
-  khachhang: {
-    id: 2,
-    username: 'customer',
-    email: 'customer@pamcoffee.vn',
-    fullName: 'Nguyễn Văn Khách',
-    phone: '0987654321',
-    role: 'ROLE_CUSTOMER',
-    isActive: true,
-  },
+  };
 };
 
 export class UserModel {
-  static async login(username: string, password: string):Promise<User> {
+  static async login(username: string, password: string): Promise<User> {
     try {
       const response = await axiosClient.post('/auth/login', { username, password });
       const data = response.data;
-      const isManager = data.role === 'ROLE_MANAGER' || data.role === 'ROLE_ADMIN' || data.roles?.[0] === 'ROLE_MANAGER' || data.roles?.[0] === 'ROLE_ADMIN';
-      const user: User = {
-        id: data.id || 1,
-        username: data.username,
-        email: data.email,
-        fullName: data.fullName || data.username,
-        phone: data.phone || '0901234567',
-        role: isManager ? 'ROLE_MANAGER' : 'ROLE_CUSTOMER',
-        isActive: true,
-      };
+      const user = mapAuthUser(data, username);
       if (data.token) {
         await AsyncStorage.setItem(TOKEN_STORAGE_KEY, data.token);
       }
       await AsyncStorage.setItem(USER_STORAGE_KEY, JSON.stringify(user));
       return user;
     } catch (err) {
-      // Server trả lời (sai mật khẩu, tài khoản bị khóa...) -> KHÔNG được cho đăng nhập
-      if (!isOfflineError(err)) throw err;
-      // Chỉ khi không kết nối được server mới dùng tài khoản demo offline
-      const user = DEMO_USERS[username.toLowerCase()] || {
-        id: 99,
-        username,
-        email: `${username}@gmail.com`,
-        fullName: username,
-        phone: '0900000000',
-        role: username.toLowerCase().includes('manager') || username.toLowerCase().includes('admin') ? 'ROLE_MANAGER' : 'ROLE_CUSTOMER',
-        isActive: true,
-      };
-      await AsyncStorage.setItem(USER_STORAGE_KEY, JSON.stringify(user));
-      const fallbackToken = `jwt-token-${user.id || 2}-${Date.now()}`;
-      await AsyncStorage.setItem(TOKEN_STORAGE_KEY, fallbackToken);
-      return user;
+      if (isOfflineError(err)) {
+        throw new Error('Không thể kết nối máy chủ. Vui lòng kiểm tra mạng và thử lại.');
+      }
+      throw new Error(getApiErrorMessage(err, 'Sai tài khoản hoặc mật khẩu.'));
     }
   }
 
-  static async register(userData: { username: string; password: string; email: string; fullName: string; phone?: string }): Promise<User> {
+  static async register(userData: {
+    username: string;
+    password: string;
+    email: string;
+    fullName: string;
+    phone?: string;
+  }): Promise<User> {
     try {
       const response = await axiosClient.post('/auth/signup', userData);
-      return response.data;
-    } catch {
-      const newUser: User = {
-        id: Date.now(),
-        username: userData.username,
-        email: userData.email,
-        fullName: userData.fullName,
-        phone: userData.phone || '',
-        role: 'ROLE_CUSTOMER',
-        isActive: true,
-      };
-      await AsyncStorage.setItem(USER_STORAGE_KEY, JSON.stringify(newUser));
-      return newUser;
+      const data = response.data;
+      const user = mapAuthUser(data, userData.username);
+      if (data.token) {
+        await AsyncStorage.setItem(TOKEN_STORAGE_KEY, data.token);
+      }
+      await AsyncStorage.setItem(USER_STORAGE_KEY, JSON.stringify(user));
+      return user;
+    } catch (err) {
+      if (isOfflineError(err)) {
+        throw new Error('Không thể kết nối máy chủ. Vui lòng kiểm tra mạng và thử lại.');
+      }
+      throw new Error(getApiErrorMessage(err, 'Đăng ký không thành công. Vui lòng kiểm tra lại thông tin.'));
     }
+  }
+
+  static async fetchMe(): Promise<User> {
+    const res = await axiosClient.get('/auth/me');
+    const user = mapAuthUser(res.data);
+    await AsyncStorage.setItem(USER_STORAGE_KEY, JSON.stringify(user));
+    return user;
+  }
+
+  static async updateMyPhone(phone: string): Promise<User> {
+    const res = await axiosClient.put('/auth/me', { phone });
+    const user = mapAuthUser(res.data);
+    await AsyncStorage.setItem(USER_STORAGE_KEY, JSON.stringify(user));
+    return user;
   }
 
   /** Danh sách tài khoản (chỉ Quản lý). */
@@ -131,6 +108,15 @@ export class UserModel {
     }
   }
 
+  static async hasToken(): Promise<boolean> {
+    try {
+      const token = await AsyncStorage.getItem(TOKEN_STORAGE_KEY);
+      return Boolean(token && token.trim());
+    } catch {
+      return false;
+    }
+  }
+
   static async logout(): Promise<void> {
     await AsyncStorage.removeItem(USER_STORAGE_KEY);
     await AsyncStorage.removeItem(TOKEN_STORAGE_KEY);
@@ -138,4 +124,3 @@ export class UserModel {
 }
 
 export default UserModel;
-

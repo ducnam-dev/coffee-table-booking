@@ -64,6 +64,11 @@ export class MyBookingsPresenter {
   filterByStatus(status: ReservationStatus | 'ALL', list?: Reservation[]): Reservation[] {
     const source = list !== undefined ? list : this.bookings;
     if (status === 'ALL') return source;
+    if (status === 'CANCELLED') {
+      return source.filter(
+        (b) => b.status === 'CANCELLED' || b.status === 'REJECTED' || b.status === 'NO_SHOW'
+      );
+    }
     return source.filter((b) => b.status === status);
   }
 }

@@ -1,4 +1,5 @@
 import { axiosClient, isOfflineError } from '../config/axiosClient';
+import { compareCreatedAtDesc } from '../utils/dateTime';
 import { Promotion, AppliedPromotion } from '../types';
 
 let MOCK_PROMOTIONS: Promotion[] = [
@@ -78,12 +79,11 @@ export class PromotionModel {
       const res = await axiosClient.post('/promotions/validate', { code: clean, orderValue });
       return res.data;
     } catch (err: any) {
-      if (!isOfflineError(err)) {
-        const detail = err?.response?.data?.detail;
-        throw new Error(typeof detail === 'string' ? detail : 'Không thể áp dụng mã khuyến mãi');
+      if (isOfflineError(err)) {
+        throw new Error('Không thể kiểm tra mã khuyến mãi khi mất kết nối mạng.');
       }
-      const promo = MOCK_PROMOTIONS.find((p) => p.code.toUpperCase() === clean);
-      return evaluatePromotionLocally(promo, clean, orderValue);
+      const detail = err?.response?.data?.detail;
+      throw new Error(typeof detail === 'string' ? detail : 'Không thể áp dụng mã khuyến mãi');
     }
   }
 
@@ -91,11 +91,11 @@ export class PromotionModel {
     try {
       const res = await axiosClient.get('/promotions');
       if (Array.isArray(res.data) && res.data.length > 0) {
-        return res.data;
+        return [...res.data].sort((a, b) => compareCreatedAtDesc(a.createdAt, a.id, b.createdAt, b.id));
       }
-      return MOCK_PROMOTIONS;
+      return [...MOCK_PROMOTIONS].sort((a, b) => compareCreatedAtDesc(a.createdAt, a.id, b.createdAt, b.id));
     } catch {
-      return MOCK_PROMOTIONS;
+      return [...MOCK_PROMOTIONS].sort((a, b) => compareCreatedAtDesc(a.createdAt, a.id, b.createdAt, b.id));
     }
   }
 
@@ -103,11 +103,15 @@ export class PromotionModel {
     try {
       const res = await axiosClient.get('/promotions/active');
       if (Array.isArray(res.data)) {
-        return res.data;
+        return [...res.data].sort((a, b) => compareCreatedAtDesc(a.createdAt, a.id, b.createdAt, b.id));
       }
-      return MOCK_PROMOTIONS.filter((p) => p.isActive);
+      return MOCK_PROMOTIONS.filter((p) => p.isActive).sort((a, b) =>
+        compareCreatedAtDesc(a.createdAt, a.id, b.createdAt, b.id)
+      );
     } catch {
-      return MOCK_PROMOTIONS.filter((p) => p.isActive);
+      return MOCK_PROMOTIONS.filter((p) => p.isActive).sort((a, b) =>
+        compareCreatedAtDesc(a.createdAt, a.id, b.createdAt, b.id)
+      );
     }
   }
 
@@ -127,6 +131,7 @@ export class PromotionModel {
         minOrderValue: data.minOrderValue || 0,
         validUntil: data.validUntil || '2026-12-31',
         isActive: data.isActive !== undefined ? data.isActive : true,
+        createdAt: new Date().toISOString(),
       };
       MOCK_PROMOTIONS = [newPromo, ...MOCK_PROMOTIONS];
       return newPromo;

@@ -19,6 +19,16 @@
       "phone": "0988776655",
       "role": "ROLE_CUSTOMER",
       "locked": false
+    },
+    {
+      "id": 1796157315242,
+      "username": "abc",
+      "email": "trannaml91920@gmail.com",
+      "password": "123456",
+      "fullName": "Trần Đức Nam",
+      "phone": "0888888888",
+      "role": "ROLE_CUSTOMER",
+      "locked": false
     }
   ],
   "tables": [
@@ -27,7 +37,7 @@
       "name": "Bàn 01 (Cửa sổ)",
       "seats": 2,
       "type": "Cặp đôi",
-      "status": "AVAILABLE",
+      "status": "RESERVED",
       "isNearWindow": true,
       "isOutdoor": false,
       "hasSocket": true
@@ -37,7 +47,7 @@
       "name": "Bàn 02 (Sân vườn)",
       "seats": 4,
       "type": "Sân vườn",
-      "status": "RESERVED",
+      "status": "OCCUPIED",
       "isNearWindow": false,
       "isOutdoor": true,
       "hasSocket": false
@@ -47,7 +57,7 @@
       "name": "Bàn 03 (Phòng lạnh)",
       "seats": 6,
       "type": "Phòng lạnh",
-      "status": "RESERVED",
+      "status": "AVAILABLE",
       "isNearWindow": false,
       "isOutdoor": false,
       "hasSocket": true
@@ -95,6 +105,22 @@
       "capacity": 4,
       "area": "INDOOR",
       "description": "Bàn 07 - Không gian mới",
+      "hasPowerOutlet": true,
+      "isWindowView": false
+    },
+    {
+      "id": 1796152626640,
+      "name": "Bàn 08",
+      "seats": 4,
+      "type": "Phòng lạnh",
+      "status": "AVAILABLE",
+      "isNearWindow": false,
+      "isOutdoor": false,
+      "hasSocket": true,
+      "tableNumber": "B08",
+      "capacity": 4,
+      "area": "INDOOR",
+      "description": "Bàn 08 - Không gian mới",
       "hasPowerOutlet": true,
       "isWindowView": false
     }
@@ -207,6 +233,422 @@
   ],
   "reservations": [
     {
+      "id": 1796158474761,
+      "customerName": "Nguyễn Khách Hàng",
+      "customerPhone": "0988776655",
+      "phone": "0988776655",
+      "customerEmail": "customer@gmail.com",
+      "email": "customer@gmail.com",
+      "userId": 2,
+      "tableId": 2,
+      "tableNumber": "B02",
+      "coffeeTable": {
+        "id": 2,
+        "name": "Bàn 02 (Sân vườn)",
+        "seats": 4,
+        "type": "Sân vườn",
+        "status": "AVAILABLE",
+        "isNearWindow": false,
+        "isOutdoor": true,
+        "hasSocket": false,
+        "tableNumber": "B02",
+        "capacity": 4,
+        "area": "OUTDOOR",
+        "description": "Bàn 02 (Sân vườn) - Không gian thoáng mát, ấm cúng",
+        "hasPowerOutlet": false,
+        "isWindowView": false
+      },
+      "reservationDate": "2026-12-02",
+      "reservationTime": "08:30",
+      "timeDisplay": null,
+      "guestNumber": 2,
+      "guestCount": 2,
+      "note": "",
+      "specialRequests": "",
+      "status": "COMPLETED",
+      "orderItems": [
+        {
+          "menuItemId": 12,
+          "name": "Trà Dâu",
+          "price": 15000,
+          "quantity": 1
+        }
+      ],
+      "promoCode": null,
+      "discountAmount": 0,
+      "totalAmount": 15000,
+      "depositAmount": 0,
+      "holdMinutes": 15,
+      "idempotencyKey": "pam-res-1796158466892-gzlivkgg",
+      "cancelReason": null,
+      "qrCode": "PAM-RES-74761",
+      "createdAt": "2026-12-02T03:54:34+07:00",
+      "updatedAt": "2026-12-02T03:55:02+07:00"
+    },
+    {
+      "id": 1796157417847,
+      "customerName": "Trần Đức Nam",
+      "customerPhone": "0888888888",
+      "phone": "0888888888",
+      "customerEmail": "trannaml91920@gmail.com",
+      "email": "trannaml91920@gmail.com",
+      "userId": 1796157315242,
+      "tableId": 2,
+      "tableNumber": "B02",
+      "coffeeTable": {
+        "id": 2,
+        "name": "Bàn 02 (Sân vườn)",
+        "seats": 4,
+        "type": "Sân vườn",
+        "status": "AVAILABLE",
+        "isNearWindow": false,
+        "isOutdoor": true,
+        "hasSocket": false,
+        "tableNumber": "B02",
+        "capacity": 4,
+        "area": "OUTDOOR",
+        "description": "Bàn 02 (Sân vườn) - Không gian thoáng mát, ấm cúng",
+        "hasPowerOutlet": false,
+        "isWindowView": false
+      },
+      "reservationDate": "2026-12-03",
+      "reservationTime": "08:30",
+      "timeDisplay": null,
+      "guestNumber": 3,
+      "guestCount": 3,
+      "note": "Abc",
+      "specialRequests": "Abc",
+      "status": "CONFIRMED",
+      "orderItems": [
+        {
+          "menuItemId": 1,
+          "name": "Trà Sữa Gạo Rang",
+          "price": 18000,
+          "quantity": 5
+        }
+      ],
+      "promoCode": "HAPPYHOUR",
+      "discountAmount": 13500,
+      "totalAmount": 76500,
+      "depositAmount": 0,
+      "holdMinutes": 15,
+      "idempotencyKey": "pam-res-1796157375942-a7t7gm5u",
+      "cancelReason": null,
+      "qrCode": "PAM-RES-17847",
+      "createdAt": "2026-12-02T03:36:57+07:00",
+      "updatedAt": "2026-12-02T03:38:21+07:00"
+    },
+    {
+      "id": 1796155685025,
+      "customerName": "Nguyễn Khách Hàng",
+      "customerPhone": "0988776655",
+      "phone": "0988776655",
+      "customerEmail": "customer@gmail.com",
+      "email": "customer@gmail.com",
+      "userId": 2,
+      "tableId": 1,
+      "tableNumber": "B01",
+      "coffeeTable": {
+        "id": 1,
+        "name": "Bàn 01 (Cửa sổ)",
+        "seats": 2,
+        "type": "Cặp đôi",
+        "status": "AVAILABLE",
+        "isNearWindow": true,
+        "isOutdoor": false,
+        "hasSocket": true,
+        "tableNumber": "B01",
+        "capacity": 2,
+        "area": "INDOOR",
+        "description": "Bàn 01 (Cửa sổ) - Không gian thoáng mát, ấm cúng",
+        "hasPowerOutlet": true,
+        "isWindowView": true
+      },
+      "reservationDate": "2026-12-03",
+      "reservationTime": "07:30",
+      "timeDisplay": null,
+      "guestNumber": 1,
+      "guestCount": 1,
+      "note": "",
+      "specialRequests": "",
+      "status": "PENDING",
+      "orderItems": [],
+      "promoCode": null,
+      "discountAmount": 0,
+      "totalAmount": 0,
+      "depositAmount": 0,
+      "holdMinutes": 15,
+      "idempotencyKey": "pam-res-1796155682013-p15xfkng",
+      "cancelReason": null,
+      "qrCode": "PAM-RES-85025",
+      "createdAt": "2026-12-02T03:08:05+07:00"
+    },
+    {
+      "id": 1796155655623,
+      "customerName": "Nguyễn Khách Hàng",
+      "customerPhone": "0988776655",
+      "phone": "0988776655",
+      "customerEmail": "customer@gmail.com",
+      "email": "customer@gmail.com",
+      "userId": 2,
+      "tableId": 4,
+      "tableNumber": "B04",
+      "coffeeTable": {
+        "id": 4,
+        "name": "Bàn 04 (Gác lửng)",
+        "seats": 2,
+        "type": "Gác lửng",
+        "status": "OCCUPIED",
+        "isNearWindow": true,
+        "isOutdoor": false,
+        "hasSocket": true,
+        "tableNumber": "B04",
+        "capacity": 2,
+        "area": "BALCONY",
+        "description": "Bàn 04 (Gác lửng) - Không gian thoáng mát, ấm cúng",
+        "hasPowerOutlet": true,
+        "isWindowView": true
+      },
+      "reservationDate": "2026-12-02",
+      "reservationTime": "14:00",
+      "timeDisplay": null,
+      "guestNumber": 1,
+      "guestCount": 1,
+      "note": "Buôn",
+      "specialRequests": "Buôn",
+      "status": "COMPLETED",
+      "orderItems": [
+        {
+          "menuItemId": 1,
+          "name": "Trà Sữa Gạo Rang",
+          "price": 18000,
+          "quantity": 1
+        },
+        {
+          "menuItemId": 3,
+          "name": "Trà Sữa Môn",
+          "price": 15000,
+          "quantity": 1
+        }
+      ],
+      "promoCode": null,
+      "discountAmount": 0,
+      "totalAmount": 33000,
+      "depositAmount": 0,
+      "holdMinutes": 15,
+      "idempotencyKey": "pam-res-1796155596413-etwvdm7m",
+      "cancelReason": null,
+      "qrCode": "PAM-RES-55623",
+      "createdAt": "2026-12-02T03:07:35+07:00",
+      "updatedAt": "2026-12-02T03:11:30+07:00"
+    },
+    {
+      "id": 1796153564511,
+      "customerName": "Nguyễn Khách Hàng",
+      "customerPhone": "0901234567",
+      "phone": "0901234567",
+      "customerEmail": "customer@gmail.com",
+      "email": "customer@gmail.com",
+      "userId": 2,
+      "tableId": 4,
+      "tableNumber": "B04",
+      "coffeeTable": {
+        "id": 4,
+        "name": "Bàn 04 (Gác lửng)",
+        "seats": 2,
+        "type": "Gác lửng",
+        "status": "OCCUPIED",
+        "isNearWindow": true,
+        "isOutdoor": false,
+        "hasSocket": true
+      },
+      "reservationDate": "2026-12-02",
+      "reservationTime": "10:00",
+      "timeDisplay": null,
+      "guestNumber": 2,
+      "guestCount": 2,
+      "note": "",
+      "specialRequests": "",
+      "status": "COMPLETED",
+      "orderItems": [
+        {
+          "menuItemId": 2,
+          "name": "Trà Sữa Thái (Size M)",
+          "price": 33000,
+          "quantity": 1,
+          "size": "M",
+          "sugar": "50%",
+          "ice": "Bình thường",
+          "toppings": [
+            "Kem muối thêm",
+            "Thạch cà phê"
+          ]
+        },
+        {
+          "menuItemId": 3,
+          "name": "Trà Sữa Môn (Size M)",
+          "price": 33000,
+          "quantity": 1,
+          "size": "M",
+          "sugar": "50%",
+          "ice": "Bình thường",
+          "toppings": [
+            "Kem muối thêm",
+            "Thạch cà phê"
+          ]
+        }
+      ],
+      "promoCode": "HAPPYHOUR",
+      "discountAmount": 9900,
+      "totalAmount": 56100,
+      "depositAmount": 0,
+      "qrCode": "PAM-RES-4511",
+      "createdAt": "2026-12-02T02:32:44+07:00",
+      "updatedAt": "2026-12-02T02:33:49+07:00"
+    },
+    {
+      "id": 1796151733896,
+      "customerName": "abc",
+      "customerPhone": "0901234567",
+      "phone": "0901234567",
+      "customerEmail": "customer@gmail.com",
+      "email": "customer@gmail.com",
+      "userId": 2,
+      "tableId": 5,
+      "tableNumber": "B05",
+      "coffeeTable": {
+        "id": 5,
+        "name": "Bàn 05 (Sân vườn VIP)",
+        "seats": 8,
+        "type": "Sân vườn",
+        "status": "OCCUPIED",
+        "isNearWindow": false,
+        "isOutdoor": true,
+        "hasSocket": true
+      },
+      "reservationDate": "2026-12-02",
+      "reservationTime": "08:30",
+      "timeDisplay": null,
+      "guestNumber": 2,
+      "guestCount": 2,
+      "note": "",
+      "specialRequests": "",
+      "status": "COMPLETED",
+      "orderItems": [
+        {
+          "menuItemId": 1,
+          "name": "Trà Sữa Gạo Rang",
+          "price": 18000,
+          "quantity": 1
+        }
+      ],
+      "promoCode": null,
+      "discountAmount": 0,
+      "totalAmount": 18000,
+      "depositAmount": 55400,
+      "qrCode": "PAM-RES-3896",
+      "createdAt": "2026-12-02T02:02:13+07:00",
+      "updatedAt": "2026-12-02T02:03:28+07:00"
+    },
+    {
+      "id": 1796150761562,
+      "customerName": "Nguyễn Khách Hàng",
+      "customerPhone": "0901234567",
+      "phone": "0901234567",
+      "customerEmail": "customer@gmail.com",
+      "email": "customer@gmail.com",
+      "userId": 2,
+      "tableId": 4,
+      "tableNumber": "B04",
+      "coffeeTable": {
+        "id": 4,
+        "name": "Bàn 04 (Gác lửng)",
+        "seats": 2,
+        "type": "Gác lửng",
+        "status": "OCCUPIED",
+        "isNearWindow": true,
+        "isOutdoor": false,
+        "hasSocket": true
+      },
+      "reservationDate": "2026-12-02",
+      "reservationTime": "10:00",
+      "timeDisplay": "10:00 - 2026-12-02",
+      "guestNumber": 2,
+      "guestCount": 2,
+      "note": "",
+      "specialRequests": "",
+      "status": "COMPLETED",
+      "orderItems": [
+        {
+          "menuItemId": 2,
+          "name": "Trà Sữa Thái",
+          "price": 15000,
+          "quantity": 2
+        }
+      ],
+      "promoCode": null,
+      "discountAmount": 0,
+      "totalAmount": 30000,
+      "depositAmount": 59000,
+      "qrCode": "PAM-RES-1562",
+      "createdAt": "2026-12-02 01:46"
+    },
+    {
+      "id": 1796150675558,
+      "customerName": "Nguyễn Khách Hàng",
+      "customerPhone": "0901234567",
+      "phone": "0901234567",
+      "customerEmail": "customer@gmail.com",
+      "email": "customer@gmail.com",
+      "userId": 2,
+      "tableId": 5,
+      "tableNumber": "B05",
+      "coffeeTable": {
+        "id": 5,
+        "name": "Bàn 05 (Sân vườn VIP)",
+        "seats": 8,
+        "type": "Sân vườn",
+        "status": "AVAILABLE",
+        "isNearWindow": false,
+        "isOutdoor": true,
+        "hasSocket": true
+      },
+      "reservationDate": "2026-12-02",
+      "reservationTime": "10:00",
+      "timeDisplay": "10:00 - 2026-12-02",
+      "guestNumber": 2,
+      "guestCount": 2,
+      "note": "",
+      "specialRequests": "",
+      "status": "CANCELLED",
+      "orderItems": [
+        {
+          "menuItemId": 1,
+          "name": "Trà Sữa Gạo Rang",
+          "price": 18000,
+          "quantity": 2
+        },
+        {
+          "menuItemId": 2,
+          "name": "Trà Sữa Thái",
+          "price": 15000,
+          "quantity": 1
+        },
+        {
+          "menuItemId": 8,
+          "name": "Sữa Tươi Việt Quất",
+          "price": 20000,
+          "quantity": 1
+        }
+      ],
+      "promoCode": "PAMWELCOME",
+      "discountAmount": 14200,
+      "totalAmount": 56800,
+      "depositAmount": 67040,
+      "qrCode": "PAM-RES-5558",
+      "createdAt": "2026-12-02 01:44"
+    },
+    {
       "id": 1794595300934,
       "customerName": "Test Khach",
       "customerPhone": "0988776655",
@@ -285,7 +727,7 @@
       "timeDisplay": "Hôm nay",
       "guestNumber": 2,
       "note": "",
-      "status": "CONFIRMED",
+      "status": "COMPLETED",
       "orderItems": []
     },
     {
@@ -294,13 +736,24 @@
       "customerPhone": "",
       "customerEmail": "",
       "userId": 2,
-      "coffeeTable": {},
+      "coffeeTable": {
+        "id": 1,
+        "name": "Bàn 01 (Cửa sổ)",
+        "seats": 2,
+        "type": "Cặp đôi",
+        "status": "OCCUPIED",
+        "isNearWindow": true,
+        "isOutdoor": false,
+        "hasSocket": true
+      },
       "reservationTime": "09:00",
       "timeDisplay": "Hôm nay",
       "guestNumber": 2,
       "note": "",
-      "status": "CONFIRMED",
-      "orderItems": []
+      "status": "COMPLETED",
+      "orderItems": [],
+      "tableId": 1,
+      "tableNumber": "B01"
     },
     {
       "id": 1794594178385,
@@ -313,7 +766,7 @@
       "timeDisplay": "Hôm nay",
       "guestNumber": 2,
       "note": "",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "orderItems": []
     },
     {
@@ -322,13 +775,25 @@
       "customerPhone": "",
       "customerEmail": "",
       "userId": 2,
-      "coffeeTable": {},
+      "coffeeTable": {
+        "id": 1,
+        "name": "Bàn 01 (Cửa sổ)",
+        "seats": 2,
+        "type": "Cặp đôi",
+        "status": "OCCUPIED",
+        "isNearWindow": true,
+        "isOutdoor": false,
+        "hasSocket": true
+      },
       "reservationTime": "09:00",
       "timeDisplay": "Hôm nay",
       "guestNumber": 2,
       "note": "",
-      "status": "PENDING",
-      "orderItems": []
+      "status": "COMPLETED",
+      "orderItems": [],
+      "tableId": 1,
+      "tableNumber": "B01",
+      "updatedAt": "2026-12-02T02:18:17+07:00"
     },
     {
       "id": 1794237095587,
@@ -336,13 +801,25 @@
       "customerPhone": "",
       "customerEmail": "",
       "userId": 2,
-      "coffeeTable": {},
+      "coffeeTable": {
+        "id": 1,
+        "name": "Bàn 01 (Cửa sổ)",
+        "seats": 2,
+        "type": "Cặp đôi",
+        "status": "AVAILABLE",
+        "isNearWindow": true,
+        "isOutdoor": false,
+        "hasSocket": true
+      },
       "reservationTime": "09:00",
       "timeDisplay": "Hôm nay",
       "guestNumber": 2,
       "note": "",
-      "status": "CONFIRMED",
-      "orderItems": []
+      "status": "COMPLETED",
+      "orderItems": [],
+      "updatedAt": "2026-12-02T02:18:18+07:00",
+      "tableId": 1,
+      "tableNumber": "B01"
     },
     {
       "id": 1794237093680,
@@ -397,7 +874,7 @@
       "reservationTime": "2026-11-10T20:30:00",
       "timeDisplay": "20:30 - Hôm nay",
       "guestNumber": 5,
-      "status": "CONFIRMED",
+      "status": "CANCELLED",
       "note": "Họp nhóm có mang laptop",
       "orderItems": [
         {
@@ -408,7 +885,9 @@
           },
           "quantity": 4
         }
-      ]
+      ],
+      "cancelReason": "Tự động hủy do quá 15 phút khách chưa đến",
+      "updatedAt": "2026-12-02T02:54:55+07:00"
     }
   ],
   "user_tracking": [
@@ -471,6 +950,78 @@
       "menuItemId": 2,
       "action": "favorite",
       "timestamp": 1794477120817
+    },
+    {
+      "userId": 2,
+      "menuItemId": 1,
+      "action": "order",
+      "timestamp": 1796150635981
+    },
+    {
+      "userId": 2,
+      "menuItemId": 2,
+      "action": "order",
+      "timestamp": 1796150638538
+    },
+    {
+      "userId": 2,
+      "menuItemId": 1,
+      "action": "order",
+      "timestamp": 1796150660577
+    },
+    {
+      "userId": 2,
+      "menuItemId": 8,
+      "action": "order",
+      "timestamp": 1796150663402
+    },
+    {
+      "userId": 2,
+      "menuItemId": 2,
+      "action": "order",
+      "timestamp": 1796150753174
+    },
+    {
+      "userId": 2,
+      "menuItemId": 2,
+      "action": "order",
+      "timestamp": 1796150754830
+    },
+    {
+      "userId": 2,
+      "menuItemId": 1,
+      "action": "order",
+      "timestamp": 1796151713804
+    },
+    {
+      "userId": 2,
+      "menuItemId": 2,
+      "action": "view",
+      "timestamp": 1796153506442
+    },
+    {
+      "userId": 2,
+      "menuItemId": 2,
+      "action": "order",
+      "timestamp": 1796153516361
+    },
+    {
+      "userId": 2,
+      "menuItemId": 3,
+      "action": "view",
+      "timestamp": 1796153523561
+    },
+    {
+      "userId": 2,
+      "menuItemId": 3,
+      "action": "order",
+      "timestamp": 1796153526686
+    },
+    {
+      "userId": 2,
+      "menuItemId": 12,
+      "action": "order",
+      "timestamp": 1796158466637
     }
   ],
   "user_favorites": [

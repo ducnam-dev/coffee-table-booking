@@ -66,10 +66,20 @@ export const ProfileView: React.FC<ProfileViewProps> = ({ navigation }) => {
               </Text>
             </View>
             <View style={styles.nameCol}>
-              <Text style={styles.fullName} accessibilityRole="header">{user?.fullName || 'Khách Hàng'}</Text>
-              <Text style={styles.username}>@{user?.username || 'khachhang'}</Text>
+              <Text style={styles.fullName} accessibilityRole="header">
+                {user?.fullName || 'Khách vãng lai'}
+              </Text>
+              <Text style={styles.username}>
+                {user ? `@${user.username}` : 'Chưa đăng nhập'}
+              </Text>
               <Badge
-                label={user?.role === 'ROLE_MANAGER' || user?.role === 'ROLE_ADMIN' ? 'Quản Lý Quán' : 'Khách Thân Thiết'}
+                label={
+                  !user
+                    ? 'Khách xem trước'
+                    : user.role === 'ROLE_MANAGER' || user.role === 'ROLE_ADMIN'
+                      ? 'Quản Lý Quán'
+                      : 'Khách Thân Thiết'
+                }
                 variant="amber"
                 style={styles.roleBadge}
               />
@@ -88,7 +98,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({ navigation }) => {
               <Text style={styles.infoLabel}>Email:</Text>
             </View>
             <Text style={styles.infoValue}>
-              {user?.email || 'customer@pamcoffee.vn'}
+              {user?.email || 'Chưa đăng nhập'}
             </Text>
           </View>
           <View style={styles.divider} />
@@ -97,7 +107,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({ navigation }) => {
               <Ionicons name="call-outline" size={18} color={colors.textSecondary} />
               <Text style={styles.infoLabel}>Điện thoại:</Text>
             </View>
-            <Text style={styles.infoValue}>{user?.phone || '0987 654 321'}</Text>
+            <Text style={styles.infoValue}>{user?.phone || 'Chưa cập nhật'}</Text>
           </View>
           <View style={styles.divider} />
           <View style={styles.infoRow}>
@@ -173,16 +183,27 @@ export const ProfileView: React.FC<ProfileViewProps> = ({ navigation }) => {
         </BentoCard>
       </View>
 
-      {/* Logout Button */}
+      {/* Logout / Login Button */}
       <View>
-        <AnimatedScaleButton
-          onPress={handleLogout}
-          style={styles.logoutBtn}
-          accessibilityLabel="Đăng xuất tài khoản"
-        >
-          <Ionicons name="log-out-outline" size={20} color={colors.danger} />
-          <Text style={styles.logoutBtnText}>Đăng Xuất Tài Khoản</Text>
-        </AnimatedScaleButton>
+        {user ? (
+          <AnimatedScaleButton
+            onPress={handleLogout}
+            style={styles.logoutBtn}
+            accessibilityLabel="Đăng xuất tài khoản"
+          >
+            <Ionicons name="log-out-outline" size={20} color={colors.danger} />
+            <Text style={styles.logoutBtnText}>Đăng Xuất Tài Khoản</Text>
+          </AnimatedScaleButton>
+        ) : (
+          <AnimatedScaleButton
+            onPress={() => dispatch(logout())}
+            style={[styles.logoutBtn, { backgroundColor: colors.primaryDark }]}
+            accessibilityLabel="Đăng nhập tài khoản"
+          >
+            <Ionicons name="log-in-outline" size={20} color={colors.textInverse} />
+            <Text style={[styles.logoutBtnText, { color: colors.textInverse }]}>Đăng Nhập / Đăng Ký</Text>
+          </AnimatedScaleButton>
+        )}
       </View>
     </ScrollView>
   );

@@ -1,8 +1,55 @@
 import json
 import os
+import re
+import threading
+from datetime import datetime, timedelta, timezone
 from typing import List, Dict, Any, Optional
 
 DATA_FILE = os.path.join(os.path.dirname(__file__), "data", "pam_data.json")
+VN_TZ = timezone(timedelta(hours=7))
+
+
+def now_iso() -> str:
+    """Trả về ISO 8601 theo múi giờ Việt Nam (UTC+7)."""
+    return datetime.now(VN_TZ).isoformat(timespec="seconds")
+
+
+def parse_created_at_ms(raw: Any) -> Optional[float]:
+    """Chuyển chuỗi createdAt thành millisecond epoch theo UTC+7; trả None nếu thiếu hoặc không hợp lệ."""
+    if not raw or not isinstance(raw, str):
+        return None
+    s = raw.strip()
+    if not s or s.lower() in ("vừa xong", "hôm nay"):
+        return None
+    try:
+        normalized = s[:-1] + "+00:00" if s.endswith("Z") else s
+        if "T" in normalized or re.search(r"[+-]\d{2}:?\d{2}$", normalized):
+            dt = datetime.fromisoformat(normalized)
+            if dt.tzinfo is None:
+                dt = dt.replace(tzinfo=VN_TZ)
+            return dt.timestamp() * 1000
+    except ValueError:
+        pass
+
+    m = re.match(r"^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2})(?::(\d{2}))?)?$", s)
+    if m:
+        y, mo, d = int(m.group(1)), int(m.group(2)), int(m.group(3))
+        hh = int(m.group(4) or 0)
+        mm = int(m.group(5) or 0)
+        ss = int(m.group(6) or 0)
+        dt = datetime(y, mo, d, hh, mm, ss, tzinfo=VN_TZ)
+        return dt.timestamp() * 1000
+    return None
+
+
+def sort_newest_first(items: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """Sắp xếp mới nhất -> cũ nhất theo createdAt (ms), tie-break bằng id giảm dần."""
+    def _key(item: Dict[str, Any]):
+        ts = parse_created_at_ms(item.get("createdAt"))
+        item_id = int(item.get("id") or 0)
+        return (1 if ts is not None else 0, ts if ts is not None else 0.0, item_id)
+
+    return sorted(items, key=_key, reverse=True)
 
 # Initial Seed Data
 DEFAULT_USERS = [
@@ -60,8 +107,8 @@ DEFAULT_RESERVATIONS = [
         "customerEmail": "vip@pamcoffeetea.com",
         "userId": 2,
         "coffeeTable": {"id": 1, "name": "Bàn 01 (Cửa sổ)"},
-        "reservationTime": "2026-11-10T19:00:00",
-        "timeDisplay": "19:00 - Hôm nay",
+        "reservationDate": "2026-11-10",
+        "reservationTime": "19:00",
         "guestNumber": 2,
         "status": "PENDING",
         "note": "Cần góc yên tĩnh gần cửa sổ",
@@ -74,8 +121,8 @@ DEFAULT_RESERVATIONS = [
         "customerEmail": "huy@gmail.com",
         "userId": 2,
         "coffeeTable": {"id": 3, "name": "Bàn 03 (Phòng lạnh)"},
-        "reservationTime": "2026-11-10T20:30:00",
-        "timeDisplay": "20:30 - Hôm nay",
+        "reservationDate": "2026-11-10",
+        "reservationTime": "20:30",
         "guestNumber": 5,
         "status": "CONFIRMED",
         "note": "Họp nhóm có mang laptop",
@@ -137,7 +184,9 @@ DEFAULT_PROMOTIONS = [
 ]
 
 class Database:
-    def __init__(self):
+    def __init__(self, data_file: Optional[str] = None):
+        self.data_file = data_file or DATA_FILE
+        self.lock = threading.RLock()
         self.data: Dict[str, List[Dict[str, Any]]] = {
             "users": DEFAULT_USERS,
             "tables": DEFAULT_TABLES,
@@ -150,24 +199,28 @@ class Database:
         self.load()
 
     def load(self):
-        os.makedirs(os.path.dirname(DATA_FILE), exist_ok=True)
-        if os.path.exists(DATA_FILE):
-            try:
-                with open(DATA_FILE, "r", encoding="utf-8") as f:
-                    loaded = json.load(f)
-                    self.data.update(loaded)
-            except Exception as e:
-                print("Error loading database file:", e)
-        else:
-            self.save()
+        with self.lock:
+            os.makedirs(os.path.dirname(self.data_file), exist_ok=True)
+            if os.path.exists(self.data_file):
+                try:
+                    with open(self.data_file, "r", encoding="utf-8") as f:
+                        loaded = json.load(f)
+                        self.data.update(loaded)
+                except Exception as e:
+                    print("Error loading database file:", e)
+            else:
+                self.save()
 
     def save(self):
-        try:
-            os.makedirs(os.path.dirname(DATA_FILE), exist_ok=True)
-            with open(DATA_FILE, "w", encoding="utf-8") as f:
-                json.dump(self.data, f, ensure_ascii=False, indent=2)
-        except Exception as e:
-            print("Error saving database file:", e)
+        with self.lock:
+            try:
+                os.makedirs(os.path.dirname(self.data_file), exist_ok=True)
+                tmp_file = f"{self.data_file}.tmp"
+                with open(tmp_file, "w", encoding="utf-8") as f:
+                    json.dump(self.data, f, ensure_ascii=False, indent=2)
+                os.replace(tmp_file, self.data_file)
+            except Exception as e:
+                print("Error saving database file:", e)
 
 db = Database()
 

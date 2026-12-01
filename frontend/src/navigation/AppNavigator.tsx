@@ -6,7 +6,8 @@ import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { colors, radius, typography, shadows, spacing } from '../theme/designTokens';
-import { useAppSelector } from '../store';
+import { useAppDispatch, useAppSelector } from '../store';
+import { setPendingReturnScreen } from '../store/slices/authSlice';
 import { AdminBookingNotifier } from '../components/AdminBookingNotifier';
 
 // Auth Views
@@ -157,10 +158,29 @@ const linking: LinkingOptions<any> = {
 };
 
 export function AppNavigator() {
+  const dispatch = useAppDispatch();
   const isAuthenticated = useAppSelector((state) => state.auth.isAuthenticated);
+  const guestBrowsing = useAppSelector((state) => state.auth.guestBrowsing);
+  const pendingReturnScreen = useAppSelector((state) => state.auth.pendingReturnScreen);
   const user = useAppSelector((state) => state.auth.user);
   const isManager = user?.role === 'ROLE_MANAGER' || user?.role === 'ROLE_ADMIN';
   const [skipFocused, setSkipFocused] = React.useState(false);
+
+  useEffect(() => {
+    if (
+      isAuthenticated &&
+      !isManager &&
+      (pendingReturnScreen === 'AICoffeeAssistant' || pendingReturnScreen === 'Booking')
+    ) {
+      const target = pendingReturnScreen;
+      dispatch(setPendingReturnScreen(null));
+      setTimeout(() => {
+        if (navigationRef.isReady()) {
+          navigationRef.navigate('CustomerTabs', { screen: target });
+        }
+      }, 60);
+    }
+  }, [dispatch, isAuthenticated, isManager, pendingReturnScreen]);
 
   useEffect(() => {
     if (Platform.OS === 'web' && typeof document !== 'undefined') {
@@ -203,7 +223,7 @@ export function AppNavigator() {
       <View nativeID="main-content" style={{ flex: 1 }}>
         <NavigationContainer ref={navigationRef} linking={linking}>
           <Stack.Navigator id="root-stack" screenOptions={{ headerShown: false }}>
-            {!isAuthenticated ? (
+            {!isAuthenticated && !guestBrowsing ? (
               <>
                 <Stack.Screen name="Login" component={LoginView} />
                 <Stack.Screen name="Register" component={RegisterView} />

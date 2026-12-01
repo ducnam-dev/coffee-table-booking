@@ -1,18 +1,21 @@
 import { axiosClient, isOfflineError } from '../config/axiosClient';
 import { Reservation, ReservationStatus, TableStatus } from '../types';
 import { TableModel } from './TableModel';
+import { compareCreatedAtDesc, extractReservationDateTime, formatTableDisplay } from '../utils/dateTime';
 
 /**
  * Trạng thái bàn tương ứng với trạng thái đơn đặt bàn:
- *  - PENDING / CONFIRMED -> RESERVED (Đã đặt)
- *  - COMPLETED (khách đã đến) -> OCCUPIED (Đang dùng)
- *  - CANCELLED -> AVAILABLE (Trống)
+ *  - PENDING / CONFIRMED    -> RESERVED (Đã đặt)
+ *  - COMPLETED              -> OCCUPIED (Đang dùng)
+ *  - CANCELLED / REJECTED   -> AVAILABLE (Trống)
  */
 export const TABLE_STATUS_BY_RESERVATION: Record<ReservationStatus, TableStatus> = {
   PENDING: 'RESERVED',
   CONFIRMED: 'RESERVED',
   COMPLETED: 'OCCUPIED',
   CANCELLED: 'AVAILABLE',
+  REJECTED: 'AVAILABLE',
+  NO_SHOW: 'AVAILABLE',
 };
 
 let MOCK_RESERVATIONS: Reservation[] = [
@@ -53,84 +56,87 @@ let MOCK_RESERVATIONS: Reservation[] = [
 ];
 
 export class ReservationModel {
-  static async getAllReservations(userId?: number): Promise<Reservation[]> {
+  static async getAllReservations(userId?: number, date?: string): Promise<Reservation[]> {
     try {
-      const url = userId ? `/reservations?user_id=${userId}` : '/reservations';
-      const res = await axiosClient.get(url);
-      if (Array.isArray(res.data) && res.data.length > 0) {
-        return res.data.map((r: any) => ({
-          id: r.id,
-          customerName: r.customerName || 'Khách đặt',
-          phone: r.customerPhone || r.phone || '0901234567',
-          email: r.customerEmail || r.email || '',
-          tableId: r.coffeeTable?.id || r.tableId || 1,
-          tableNumber: r.tableNumber || r.coffeeTable?.name || `B0${r.coffeeTable?.id || r.tableId || 1}`,
-          reservationDate: r.reservationTime ? r.reservationTime.split('T')[0] : r.reservationDate || '2026-11-14',
-          reservationTime: r.timeDisplay || (r.reservationTime ? r.reservationTime.split('T')[1]?.slice(0, 5) : '19:00'),
-          guestCount: r.guestNumber || r.guestCount || 2,
-          orderItems: r.orderItems || [],
-          promoCode: r.promoCode || null,
-          discountAmount: r.discountAmount || 0,
-          totalAmount: r.totalAmount ?? 0,
-          depositAmount: r.depositAmount || 0,
-          status: r.status || 'PENDING',
-          specialRequests: r.note || r.specialRequests || '',
-          qrCode: `PAM-RES-${r.id}`,
-          createdAt: r.createdAt || 'Vừa xong',
-        }));
+      const params: Record<string, any> = {};
+      if (userId) params.user_id = userId;
+      if (date) params.date = date;
+      const res = await axiosClient.get('/reservations', {
+        params: Object.keys(params).length > 0 ? params : undefined,
+      });
+      if (Array.isArray(res.data)) {
+        const mapped: Reservation[] = res.data.map((r: any) => {
+          const tableId = r.coffeeTable?.id || r.tableId || 1;
+          const tableInfo = formatTableDisplay(r.tableNumber, r.coffeeTable?.name, tableId);
+          const { reservationDate, reservationTime } = extractReservationDateTime(r);
+          return {
+            id: r.id,
+            userId: r.userId,
+            customerName: r.customerName || 'Khách đặt',
+            phone: r.customerPhone || r.phone || '0901234567',
+            email: r.customerEmail || r.email || '',
+            tableId,
+            tableNumber: tableInfo.code,
+            reservationDate,
+            reservationTime,
+            guestCount: r.guestNumber || r.guestCount || 2,
+            orderItems: r.orderItems || [],
+            promoCode: r.promoCode || null,
+            discountAmount: r.discountAmount || 0,
+            totalAmount: r.totalAmount ?? 0,
+            depositAmount: r.depositAmount || 0,
+            status: r.status || 'PENDING',
+            specialRequests: r.note || r.specialRequests || '',
+            cancelReason: r.cancelReason || null,
+            qrCode: `PAM-RES-${r.id}`,
+            createdAt: typeof r.createdAt === 'string' && r.createdAt.trim() ? r.createdAt.trim() : undefined,
+            updatedAt: typeof r.updatedAt === 'string' && r.updatedAt.trim() ? r.updatedAt.trim() : undefined,
+          };
+        });
+        // Khi lọc theo ngày, backend trả đúng thứ tự giờ tăng dần
+        if (date) return mapped;
+        return mapped.sort((a, b) => compareCreatedAtDesc(a.createdAt, a.id, b.createdAt, b.id));
       }
-      return res.data;
+      return [];
     } catch {
-      return MOCK_RESERVATIONS;
+      const fallback = date
+        ? MOCK_RESERVATIONS.filter((r) => r.reservationDate === date)
+        : MOCK_RESERVATIONS.map((r) => ({ ...r }));
+      return fallback.sort((a, b) => compareCreatedAtDesc(a.createdAt, a.id, b.createdAt, b.id));
     }
   }
 
   static async createReservation(data: Partial<Reservation>): Promise<Reservation> {
-    try {
-      const res = await axiosClient.post('/reservations', data);
-      return res.data;
-    } catch (err) {
-      if (!isOfflineError(err)) throw err;
-      const newRes: Reservation = {
-        id: Date.now(),
-        customerName: data.customerName || 'Khách đặt',
-        phone: data.phone || '0900000000',
-        email: data.email || '',
-        tableId: data.tableId || 1,
-        tableNumber: data.tableNumber || 'B01',
-        reservationDate: data.reservationDate || new Date().toISOString().split('T')[0],
-        reservationTime: data.reservationTime || '10:00',
-        guestCount: data.guestCount || 2,
-        orderItems: data.orderItems || [],
-        promoCode: data.promoCode || null,
-        discountAmount: data.discountAmount || 0,
-        totalAmount: data.totalAmount ?? 0,
-        depositAmount: data.depositAmount || 50000,
-        status: 'PENDING',
-        specialRequests: data.specialRequests || '',
-        qrCode: `PAM-RES-${Date.now().toString().slice(-4)}`,
-        createdAt: new Date().toLocaleString(),
-      };
-      MOCK_RESERVATIONS = [newRes, ...MOCK_RESERVATIONS];
-      return newRes;
-    }
+    // Luôn gọi backend thật; không giả lập thành công khi mất mạng để khách có thể thử lại an toàn
+    const res = await axiosClient.post('/reservations', data);
+    return res.data;
   }
 
-  static async updateStatus(reservationId: number, status: ReservationStatus): Promise<Reservation> {
+  static async updateStatus(
+    reservationId: number,
+    status: ReservationStatus,
+    fallbackTableId?: number
+  ): Promise<Reservation> {
     try {
       const res = await axiosClient.put(`/reservations/${reservationId}/status`, { status });
       return res.data;
     } catch (err) {
       if (!isOfflineError(err)) throw err;
-      // Chế độ offline: cập nhật dữ liệu mẫu và đồng bộ luôn trạng thái bàn
-      const found = MOCK_RESERVATIONS.find((r) => r.id === reservationId);
-      if (found) {
-        found.status = status;
-        if (found.tableId) {
-          await TableModel.updateTableStatus(found.tableId, TABLE_STATUS_BY_RESERVATION[status]);
+      // Chế độ offline: tạo bản sao mới (tránh mutate object bị Redux đóng băng) và đồng bộ trạng thái bàn
+      const updatedIso = new Date().toISOString();
+      let updatedFound: Reservation | undefined;
+      MOCK_RESERVATIONS = MOCK_RESERVATIONS.map((r) => {
+        if (r.id === reservationId) {
+          updatedFound = { ...r, status, updatedAt: updatedIso };
+          return updatedFound;
         }
+        return r;
+      });
+      const resolvedTableId = updatedFound?.tableId ?? fallbackTableId;
+      if (resolvedTableId) {
+        await TableModel.updateTableStatus(resolvedTableId, TABLE_STATUS_BY_RESERVATION[status]);
       }
-      return found || ({ id: reservationId, status } as Reservation);
+      return updatedFound || ({ id: reservationId, tableId: resolvedTableId, status } as Reservation);
     }
   }
 }

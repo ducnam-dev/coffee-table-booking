@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import {
   View,
   Text,
@@ -8,7 +8,9 @@ import {
   ActivityIndicator,
   Alert,
   Platform,
+  KeyboardAvoidingView,
 } from 'react-native';
+import { useFocusEffect } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { colors, radius, spacing, typography, shadows } from '../../theme/designTokens';
@@ -18,34 +20,23 @@ import { BentoCard } from '../../components/BentoCard';
 import { BookingPresenter, BookingViewInterface } from '../../presenters/BookingPresenter';
 import { useAppDispatch, useAppSelector } from '../../store';
 import { addReservation, clearCurrentBooking } from '../../store/slices/bookingsSlice';
+import { logout, setPendingReturnScreen } from '../../store/slices/authSlice';
 import { clearCart } from '../../store/slices/menuSlice';
-import { setTables } from '../../store/slices/tablesSlice';
+import { setTables, updateTableStatusInStore } from '../../store/slices/tablesSlice';
 import { TableModel } from '../../models/TableModel';
 import { PromotionModel } from '../../models/PromotionModel';
+import {
+  QUICK_BOOKING_TIMES,
+  HOLD_POLICY_NOTE,
+  createIdempotencyKey,
+  getLocalDateString,
+  getUpcomingDays,
+  validateBookingDateTime,
+} from '../../utils/bookingRules';
+import { formatDateDDMMYYYY } from '../../utils/dateTime';
 import { CoffeeTable, Reservation, Promotion, AppliedPromotion } from '../../types';
 
-export const getLocalDateString = (d: Date = new Date()): string => {
-  const year = d.getFullYear();
-  const month = String(d.getMonth() + 1).padStart(2, '0');
-  const day = String(d.getDate()).padStart(2, '0');
-  return `${year}-${month}-${day}`;
-};
-
-const getUpcomingDays = (daysCount = 14) => {
-  const dates = [];
-  const dayNames = ['CN', 'Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7'];
-  for (let i = 0; i < daysCount; i++) {
-    const d = new Date();
-    d.setDate(d.getDate() + i);
-    const dateStr = getLocalDateString(d);
-    let label = '';
-    if (i === 0) label = 'Hôm nay';
-    else if (i === 1) label = 'Ngày mai';
-    else label = `${dayNames[d.getDay()]}, ${d.getDate()}/${d.getMonth() + 1}`;
-    dates.push({ dateStr, label, day: d.getDate(), month: d.getMonth() + 1 });
-  }
-  return dates;
-};
+const QUICK_TIMES = QUICK_BOOKING_TIMES;
 
 interface BookingViewProps {
   route?: { params?: { preselectedTable?: CoffeeTable } };
@@ -60,6 +51,7 @@ export const BookingView: React.FC<BookingViewProps> = ({ route, navigation }) =
   const cart = useAppSelector((state) => state.menu.cart);
 
   const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const sectionY = useRef({ dateTime: 180, table: 520, cart: 720 });
   const nameInputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
   const phoneInputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
   const dateInputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
@@ -70,6 +62,11 @@ export const BookingView: React.FC<BookingViewProps> = ({ route, navigation }) =
   const [phone, setPhone] = useState(user?.phone || '');
   const [phoneError, setPhoneError] = useState('');
   const [tableError, setTableError] = useState('');
+  const [cartError, setCartError] = useState('');
+
+  useEffect(() => {
+    if (cart.length > 0 && cartError) setCartError('');
+  }, [cart.length, cartError]);
 
   const handlePhoneChange = (text: string) => {
     const cleaned = text.replace(/[^0-9]/g, '').slice(0, 10);
@@ -88,8 +85,8 @@ export const BookingView: React.FC<BookingViewProps> = ({ route, navigation }) =
     }
   };
   const [guestCount, setGuestCount] = useState(2);
-  const todayStr = useMemo(() => getLocalDateString(), []);
-  const upcomingDays = useMemo(() => getUpcomingDays(14), []);
+  const todayStr = getLocalDateString();
+  const upcomingDays = useMemo(() => getUpcomingDays(14, todayStr), [todayStr]);
   const [reservationDate, setReservationDate] = useState(() => getLocalDateString());
   const [dateError, setDateError] = useState('');
 
@@ -135,6 +132,8 @@ export const BookingView: React.FC<BookingViewProps> = ({ route, navigation }) =
   );
   const [specialRequests, setSpecialRequests] = useState('');
   const [loading, setLoading] = useState(false);
+  const [loadingTables, setLoadingTables] = useState(false);
+  const idempotencyKeyRef = useRef<string>(createIdempotencyKey());
 
   // Mã khuyến mãi
   const [promoInput, setPromoInput] = useState('');
@@ -144,33 +143,77 @@ export const BookingView: React.FC<BookingViewProps> = ({ route, navigation }) =
   const [activePromos, setActivePromos] = useState<Promotion[]>([]);
 
   useEffect(() => {
+    idempotencyKeyRef.current = createIdempotencyKey();
+  }, [reservationDate, reservationTime, guestCount, selectedTable?.id, appliedPromo?.code, cart]);
+
+  useEffect(() => {
     PromotionModel.getActivePromotions().then(setActivePromos).catch(() => setActivePromos([]));
   }, []);
 
-  useEffect(() => {
-    if (tables.length === 0) {
-      TableModel.getAllTables().then((data) => {
-        dispatch(setTables(data));
-        if (route?.params?.preselectedTable) {
-          setSelectedTable(route.params.preselectedTable);
-          setTableError('');
-        }
+  const loadLatestTables = useCallback(async () => {
+    setLoadingTables(true);
+    try {
+      const data = await TableModel.getAllTables();
+      dispatch(setTables(data));
+      setSelectedTable((prev) => {
+        if (!prev) return route?.params?.preselectedTable || null;
+        const fresh = data.find((t) => t.id === prev.id);
+        return fresh && fresh.status === 'AVAILABLE' ? fresh : null;
       });
+    } finally {
+      setLoadingTables(false);
     }
-  }, []);
+  }, [dispatch, route?.params?.preselectedTable]);
+
+  useFocusEffect(
+    useCallback(() => {
+      loadLatestTables();
+    }, [loadLatestTables])
+  );
 
   useEffect(() => {
-    if (route?.params?.preselectedTable) {
-      setSelectedTable(route.params.preselectedTable);
-      setTableError('');
+    const pre = route?.params?.preselectedTable;
+    if (pre) {
+      if (pre.status === 'AVAILABLE') {
+        setSelectedTable(pre);
+        setTableError('');
+      } else {
+        setSelectedTable(null);
+        setTableError('Bàn vừa chọn hiện đang có khách hoặc đã được đặt. Vui lòng chọn bàn Trống.');
+      }
     }
   }, [route?.params?.preselectedTable]);
 
   const viewCallbacks: BookingViewInterface = {
     showLoading: (l) => setLoading(l),
-    showError: (msg) => Alert.alert('Lỗi đặt bàn', msg),
+    showError: (msg, statusCode) => {
+      if (statusCode === 409) {
+        idempotencyKeyRef.current = createIdempotencyKey();
+        loadLatestTables();
+      }
+      if (statusCode === 401) {
+        Alert.alert('Cần đăng nhập', 'Vui lòng đăng nhập để hoàn tất đặt bàn. Món bạn chọn vẫn được giữ nguyên.', [
+          {
+            text: 'Đăng nhập ngay',
+            onPress: () => {
+              dispatch(setPendingReturnScreen('Booking'));
+              dispatch(logout());
+            },
+          },
+          { text: 'Đóng', style: 'cancel' },
+        ]);
+        return;
+      }
+      Alert.alert('Lỗi đặt bàn', msg);
+    },
     onBookingSuccess: (reservation: Reservation) => {
       dispatch(addReservation(reservation));
+      if (reservation.tableId) {
+        dispatch(updateTableStatusInStore({ tableId: reservation.tableId, status: 'RESERVED' }));
+      }
+      setSelectedTable(null);
+      setTableError('');
+      idempotencyKeyRef.current = createIdempotencyKey();
       dispatch(clearCart());
       dispatch(clearCurrentBooking());
       navigation.navigate('BookingDetail', { booking: reservation });
@@ -181,7 +224,7 @@ export const BookingView: React.FC<BookingViewProps> = ({ route, navigation }) =
 
   const drinkTotal = presenter.calculateTotal(cart);
   const discountAmount = appliedPromo ? Math.min(appliedPromo.discountAmount, drinkTotal) : 0;
-  const depositAmount = presenter.calculateDeposit(drinkTotal - discountAmount);
+  const payableTotal = Math.max(0, drinkTotal - discountAmount);
 
   const applyPromo = async (rawCode: string) => {
     const code = rawCode.trim().toUpperCase();
@@ -225,7 +268,21 @@ export const BookingView: React.FC<BookingViewProps> = ({ route, navigation }) =
   const insets = useSafeAreaInsets();
 
   const handleValidateAndSubmit = () => {
-    let firstInvalid: 'name' | 'phone' | 'date' | 'time' | 'table' | null = null;
+    if (!user) {
+      Alert.alert('Cần đăng nhập', 'Vui lòng đăng nhập để đặt bàn. Món bạn đã chọn vẫn được giữ nguyên.', [
+        {
+          text: 'Đăng nhập',
+          onPress: () => {
+            dispatch(setPendingReturnScreen('Booking'));
+            dispatch(logout());
+          },
+        },
+        { text: 'Hủy', style: 'cancel' },
+      ]);
+      return;
+    }
+
+    let firstInvalid: 'name' | 'phone' | 'date' | 'time' | 'table' | 'cart' | null = null;
     if (!customerName.trim()) {
       setNameError('Vui lòng nhập họ và tên người nhận bàn.');
       firstInvalid = 'name';
@@ -239,16 +296,18 @@ export const BookingView: React.FC<BookingViewProps> = ({ route, navigation }) =
     } else {
       setPhoneError('');
     }
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(reservationDate.trim()) || reservationDate < todayStr) {
-      setDateError(`Vui lòng chọn ngày hợp lệ theo định dạng YYYY-MM-DD từ hôm nay (${todayStr}).`);
-      if (!firstInvalid) firstInvalid = 'date';
+    const dtCheck = validateBookingDateTime(reservationDate, reservationTime);
+    if (!dtCheck.valid) {
+      if (dtCheck.field === 'date') {
+        setDateError(dtCheck.message);
+        setTimeError('');
+      } else {
+        setDateError('');
+        setTimeError(dtCheck.message);
+      }
+      if (!firstInvalid) firstInvalid = dtCheck.field;
     } else {
       setDateError('');
-    }
-    if (!/^([0-1]?[0-9]|2[0-3]):[0-5][0-9]$/.test(reservationTime.trim())) {
-      setTimeError('Vui lòng nhập giờ đến đúng định dạng HH:MM (ví dụ: 09:00 hoặc 14:30).');
-      if (!firstInvalid) firstInvalid = 'time';
-    } else {
       setTimeError('');
     }
     if (!selectedTable) {
@@ -257,30 +316,55 @@ export const BookingView: React.FC<BookingViewProps> = ({ route, navigation }) =
     } else {
       setTableError('');
     }
+    if (cart.length === 0) {
+      setCartError('Đặt bàn bắt buộc phải chọn ít nhất 1 món.');
+      if (!firstInvalid) firstInvalid = 'cart';
+    } else {
+      setCartError('');
+    }
 
     if (firstInvalid === 'name') {
       scrollRef.current?.scrollTo({ y: 0, animated: true });
       nameInputRef.current?.focus();
+      Alert.alert('Thiếu thông tin', 'Vui lòng nhập họ và tên người nhận bàn.');
       return;
     }
     if (firstInvalid === 'phone') {
       scrollRef.current?.scrollTo({ y: 80, animated: true });
       phoneInputRef.current?.focus();
+      Alert.alert('Số điện thoại chưa hợp lệ', 'Vui lòng nhập số điện thoại Việt Nam gồm 10 chữ số (03, 05, 07, 08, 09).');
       return;
     }
     if (firstInvalid === 'date') {
+      scrollRef.current?.scrollTo({ y: Math.max(0, sectionY.current.dateTime - 16), animated: true });
       dateInputRef.current?.focus();
+      Alert.alert('Ngày đặt bàn chưa hợp lệ', dtCheck.valid ? `Vui lòng chọn ngày từ hôm nay (${todayStr}).` : dtCheck.message);
       return;
     }
     if (firstInvalid === 'time') {
+      scrollRef.current?.scrollTo({ y: Math.max(0, sectionY.current.dateTime - 16), animated: true });
       timeInputRef.current?.focus();
+      Alert.alert('Khung giờ chưa hợp lệ', dtCheck.valid ? 'Vui lòng chọn giờ mở cửa 07:00 - 22:00.' : dtCheck.message);
       return;
     }
     if (firstInvalid === 'table') {
+      scrollRef.current?.scrollTo({ y: Math.max(0, sectionY.current.table - 16), animated: true });
+      Alert.alert(
+        'Chưa chọn bàn',
+        availableTables.length === 0
+          ? 'Hiện chưa có bàn trống khả dụng. Vui lòng thử tải lại danh sách bàn ở mục 3.'
+          : 'Vui lòng chọn một bàn còn trống ở mục 3 trước khi xác nhận.'
+      );
+      return;
+    }
+    if (firstInvalid === 'cart') {
+      scrollRef.current?.scrollTo({ y: Math.max(0, sectionY.current.cart - 16), animated: true });
+      Alert.alert('Chưa chọn món', 'Đặt bàn bắt buộc phải chọn ít nhất 1 món đồ uống trước khi xác nhận.');
       return;
     }
 
     presenter.submitReservation({
+      userId: user?.id,
       customerName,
       phone,
       email: user?.email,
@@ -291,11 +375,15 @@ export const BookingView: React.FC<BookingViewProps> = ({ route, navigation }) =
       orderItems: cart,
       specialRequests,
       promotion: appliedPromo,
+      idempotencyKey: idempotencyKeyRef.current,
     });
   };
 
   return (
-    <View style={styles.container}>
+    <KeyboardAvoidingView
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      style={styles.container}
+    >
       <ScrollView
         ref={scrollRef}
         contentContainerStyle={[
@@ -314,7 +402,7 @@ export const BookingView: React.FC<BookingViewProps> = ({ route, navigation }) =
         <View style={styles.header}>
           <Text style={styles.headerTitle} accessibilityRole="header">Đặt Bàn Thưởng Thức</Text>
           <Text style={styles.headerSub}>
-            Pam Coffee giữ bàn trước cho bạn 15 phút so với giờ hẹn
+            {HOLD_POLICY_NOTE}
           </Text>
         </View>
 
@@ -361,7 +449,12 @@ export const BookingView: React.FC<BookingViewProps> = ({ route, navigation }) =
         </View>
 
         {/* 2. Date, Time & Guests */}
-        <View style={styles.sectionWrap}>
+        <View
+          style={styles.sectionWrap}
+          onLayout={(e) => {
+            sectionY.current.dateTime = e.nativeEvent.layout.y;
+          }}
+        >
           <Text style={styles.sectionHeading}>2. Thời Gian & Số Lượng Khách</Text>
           <BentoCard variant="elevated" padding="md">
             <View style={styles.rowBetween}>
@@ -389,7 +482,9 @@ export const BookingView: React.FC<BookingViewProps> = ({ route, navigation }) =
               <Text style={styles.label}>Ngày đặt bàn: *</Text>
               <View style={styles.selectedDateBadge}>
                 <Ionicons name="calendar" size={13} color={colors.primaryDark} />
-                <Text style={styles.selectedDateBadgeText}>{reservationDate}</Text>
+                <Text style={styles.selectedDateBadgeText}>
+                  {formatDateDDMMYYYY(reservationDate) || reservationDate}
+                </Text>
               </View>
             </View>
 
@@ -417,14 +512,14 @@ export const BookingView: React.FC<BookingViewProps> = ({ route, navigation }) =
                     key={item.dateStr}
                     onPress={() => handleDateSelect(item.dateStr)}
                     style={[styles.dateChip, isSelected && styles.dateChipActive]}
-                    accessibilityLabel={`Chọn ngày ${item.label} ${item.day}/${item.month}`}
+                    accessibilityLabel={`Chọn ngày ${item.label}, ${item.ddmmyyyy}`}
                     accessibilityState={{ selected: isSelected }}
                   >
                     <Text style={[styles.dateChipDay, isSelected && styles.dateChipDayActive]}>
                       {item.label}
                     </Text>
                     <Text style={[styles.dateChipDate, isSelected && styles.dateChipDateActive]}>
-                      {item.day}/{item.month}
+                      {item.ddmmyyyy}
                     </Text>
                   </AnimatedScaleButton>
                 );
@@ -446,17 +541,35 @@ export const BookingView: React.FC<BookingViewProps> = ({ route, navigation }) =
               {dateError ? (
                 <Text style={styles.errorText}>{dateError}</Text>
               ) : (
-                <Text style={styles.phoneHint}>Chỉ nhận đặt từ hôm nay ({todayStr}) trở đi</Text>
+                <Text style={styles.phoneHint}>
+                  Chỉ nhận đặt từ {formatDateDDMMYYYY(todayStr)} trở đi
+                </Text>
               )}
             </View>
 
             <Text nativeID="booking-time-label" style={[styles.label, { marginTop: spacing.md }]}>Khung giờ đến: *</Text>
+            <View style={styles.quickTimeRow}>
+              {QUICK_TIMES.map((t) => {
+                const isSelected = reservationTime.trim() === t;
+                return (
+                  <AnimatedScaleButton
+                    key={t}
+                    onPress={() => handleTimeChange(t)}
+                    style={[styles.quickTimeChip, isSelected && styles.quickTimeChipActive]}
+                    accessibilityLabel={`Chọn giờ ${t}`}
+                    accessibilityState={{ selected: isSelected }}
+                  >
+                    <Text style={[styles.quickTimeText, isSelected && styles.quickTimeTextActive]}>{t}</Text>
+                  </AnimatedScaleButton>
+                );
+              })}
+            </View>
             <TextInput
               ref={timeInputRef}
               style={[styles.input, timeError ? styles.inputError : null]}
               value={reservationTime}
               onChangeText={handleTimeChange}
-              placeholder="Nhập giờ đến (ví dụ: 08:30, 09:00, 14:15)"
+              placeholder="Hoặc nhập giờ khác (ví dụ: 08:30, 14:15)"
               placeholderTextColor={colors.textMuted}
               keyboardType="numbers-and-punctuation"
               maxLength={5}
@@ -465,13 +578,18 @@ export const BookingView: React.FC<BookingViewProps> = ({ route, navigation }) =
             {timeError ? (
               <Text style={styles.errorText}>{timeError}</Text>
             ) : (
-              <Text style={styles.phoneHint}>Định dạng giờ:phút (ví dụ: 08:30 hoặc 14:00)</Text>
+              <Text style={styles.phoneHint}>Chọn nhanh ở trên hoặc nhập giờ:phút (ví dụ: 08:30)</Text>
             )}
           </BentoCard>
         </View>
 
         {/* 3. Table Choice */}
-        <View style={styles.sectionWrap}>
+        <View
+          style={styles.sectionWrap}
+          onLayout={(e) => {
+            sectionY.current.table = e.nativeEvent.layout.y;
+          }}
+        >
           <View style={styles.rowBetween}>
             <Text style={styles.sectionHeading}>3. Chọn Bàn Trống</Text>
             <AnimatedScaleButton
@@ -483,6 +601,27 @@ export const BookingView: React.FC<BookingViewProps> = ({ route, navigation }) =
             </AnimatedScaleButton>
           </View>
 
+          {availableTables.length === 0 ? (
+            <BentoCard variant="elevated" padding="md">
+              <View style={styles.emptyTableBox}>
+                <Ionicons name="cafe-outline" size={24} color={colors.textMuted} />
+                <Text style={styles.emptyTableText}>
+                  {loadingTables
+                    ? 'Đang tải danh sách bàn trống...'
+                    : 'Hiện chưa có bàn trống nào khả dụng.'}
+                </Text>
+                {!loadingTables && (
+                  <AnimatedScaleButton
+                    onPress={loadLatestTables}
+                    style={styles.retryTableBtn}
+                    accessibilityLabel="Tải lại danh sách bàn"
+                  >
+                    <Text style={styles.retryTableBtnText}>Tải lại bàn</Text>
+                  </AnimatedScaleButton>
+                )}
+              </View>
+            </BentoCard>
+          ) : (
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
@@ -525,13 +664,19 @@ export const BookingView: React.FC<BookingViewProps> = ({ route, navigation }) =
               );
             })}
           </ScrollView>
+          )}
           {tableError ? <Text style={styles.errorText}>{tableError}</Text> : null}
         </View>
 
         {/* 4. Pre-ordered Drinks */}
-        <View style={styles.sectionWrap}>
+        <View
+          style={styles.sectionWrap}
+          onLayout={(e) => {
+            sectionY.current.cart = e.nativeEvent.layout.y;
+          }}
+        >
           <View style={styles.rowBetween}>
-            <Text style={styles.sectionHeading}>4. Món Đặt Trước ({cart.length})</Text>
+            <Text style={styles.sectionHeading}>4. Món Đặt Trước * ({cart.length})</Text>
             <AnimatedScaleButton
               style={styles.sectionActionBtn}
               accessibilityLabel="Thêm món đặt trước từ thực đơn"
@@ -550,7 +695,7 @@ export const BookingView: React.FC<BookingViewProps> = ({ route, navigation }) =
             {cart.length === 0 ? (
               <View style={styles.emptyCartBox}>
                 <Ionicons name="cafe-outline" size={32} color={colors.textMuted} />
-                <Text style={styles.emptyCartText}>Chưa chọn món nước nào</Text>
+                <Text style={styles.emptyCartText}>Chưa chọn món nước nào (bắt buộc ít nhất 1 món)</Text>
                 <AnimatedScaleButton
                   onPress={() =>
                     navigation.navigate('CustomerTabs', {
@@ -584,6 +729,7 @@ export const BookingView: React.FC<BookingViewProps> = ({ route, navigation }) =
               </View>
             )}
           </BentoCard>
+          {cartError ? <Text style={styles.errorText}>{cartError}</Text> : null}
         </View>
 
         {/* 5. Special Notes */}
@@ -694,16 +840,16 @@ export const BookingView: React.FC<BookingViewProps> = ({ route, navigation }) =
           </BentoCard>
         </View>
 
-        {/* Deposit Calculation Summary */}
+        {/* Pre-order Payment Summary */}
         <View style={styles.sectionWrap}>
           <BentoCard variant="amber" padding="lg">
-            <Text style={styles.summaryTitle}>Tóm Tắt Thanh Toán & Tiền Cọc</Text>
+            <Text style={styles.summaryTitle}>Tạm Tính Món Đặt Trước & Thanh Toán</Text>
             <View style={styles.summaryRow}>
-              <Text style={styles.summaryLabel}>Tiền cọc giữ bàn tiêu chuẩn:</Text>
-              <Text style={styles.summaryVal}>50.000 đ</Text>
+              <Text style={styles.summaryLabel}>Phí đặt bàn giữ chỗ:</Text>
+              <Text style={[styles.summaryVal, { color: colors.success }]}>Miễn phí (0 đ)</Text>
             </View>
             <View style={styles.summaryRow}>
-              <Text style={styles.summaryLabel}>Tiền món đặt trước ({cart.length} món):</Text>
+              <Text style={styles.summaryLabel}>Tạm tính món đặt trước ({cart.length} món):</Text>
               <Text style={styles.summaryVal}>{drinkTotal.toLocaleString('vi-VN')} đ</Text>
             </View>
             {discountAmount > 0 && (
@@ -718,11 +864,11 @@ export const BookingView: React.FC<BookingViewProps> = ({ route, navigation }) =
             )}
             <View style={styles.summaryDivider} />
             <View style={styles.summaryRow}>
-              <Text style={styles.summaryTotalLabel}>Tổng cọc cần thanh toán:</Text>
-              <Text style={styles.summaryTotalVal}>{depositAmount.toLocaleString('vi-VN')} đ</Text>
+              <Text style={styles.summaryTotalLabel}>Tạm tính thanh toán tại quầy:</Text>
+              <Text style={styles.summaryTotalVal}>{payableTotal.toLocaleString('vi-VN')} đ</Text>
             </View>
             <Text style={styles.summaryNote}>
-              * Tiền cọc sẽ được trừ trực tiếp vào hóa đơn tại quầy khi bạn check-in.
+              * Không cần thanh toán hay đặt cọc trước trên app. Bạn thanh toán trực tiếp tại quầy khi đến quán.
             </Text>
           </BentoCard>
         </View>
@@ -742,15 +888,15 @@ export const BookingView: React.FC<BookingViewProps> = ({ route, navigation }) =
           ]}
         >
           <View>
-            <Text style={styles.bottomDepositLabel}>Tiền cọc giữ chỗ</Text>
-            <Text style={styles.bottomDepositPrice}>{depositAmount.toLocaleString('vi-VN')} đ</Text>
+            <Text style={styles.bottomDepositLabel}>Tạm tính tại quầy</Text>
+            <Text style={styles.bottomDepositPrice}>{payableTotal.toLocaleString('vi-VN')} đ</Text>
           </View>
 
           <AnimatedScaleButton
             onPress={handleValidateAndSubmit}
             style={[styles.submitBtn, loading && { opacity: 0.7 }]}
             disabled={loading}
-            accessibilityLabel={`Xác nhận đặt bàn với tiền cọc ${depositAmount.toLocaleString('vi-VN')} đồng`}
+            accessibilityLabel={`Xác nhận đặt bàn, tạm tính ${payableTotal.toLocaleString('vi-VN')} đồng thanh toán tại quầy`}
           >
             {loading ? (
               <ActivityIndicator color={colors.textInverse} />
@@ -763,7 +909,7 @@ export const BookingView: React.FC<BookingViewProps> = ({ route, navigation }) =
           </AnimatedScaleButton>
         </View>
       </View>
-    </View>
+    </KeyboardAvoidingView>
   );
 };
 
@@ -1002,6 +1148,58 @@ const styles = StyleSheet.create({
   tableChoiceArea: {
     ...typography.caption,
     color: colors.textMuted,
+  },
+  quickTimeRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.xs,
+    marginBottom: spacing.sm,
+  },
+  quickTimeChip: {
+    minHeight: 44,
+    paddingHorizontal: spacing.md,
+    borderRadius: radius.md,
+    backgroundColor: colors.surfaceSubtle,
+    borderWidth: 1,
+    borderColor: colors.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  quickTimeChipActive: {
+    backgroundColor: colors.espresso,
+    borderColor: colors.espresso,
+  },
+  quickTimeText: {
+    ...typography.caption,
+    fontWeight: '700',
+    color: colors.textPrimary,
+  },
+  quickTimeTextActive: {
+    color: colors.textInverse,
+  },
+  emptyTableBox: {
+    alignItems: 'center',
+    gap: spacing.xs,
+    paddingVertical: spacing.sm,
+  },
+  emptyTableText: {
+    ...typography.bodySmall,
+    color: colors.textMuted,
+    textAlign: 'center',
+  },
+  retryTableBtn: {
+    marginTop: spacing.xs,
+    paddingHorizontal: spacing.md,
+    minHeight: 44,
+    borderRadius: radius.md,
+    backgroundColor: colors.primarySubtle,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  retryTableBtnText: {
+    ...typography.bodySmall,
+    color: colors.primaryDark,
+    fontWeight: '700',
   },
   emptyCartBox: {
     alignItems: 'center',

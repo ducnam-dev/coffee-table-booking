@@ -13,6 +13,7 @@ export const axiosClient: AxiosInstance = axios.create({
 
 axiosClient.interceptors.request.use(
   async (config) => {
+    config.baseURL = API_CONFIG.BASE_URL;
     try {
       const token = await AsyncStorage.getItem('user_token');
       if (token && config.headers) {
@@ -40,7 +41,11 @@ export const isOfflineError = (err: any): boolean => !err?.response;
 /** Lấy thông báo lỗi tiếng Việt từ server (FastAPI trả về { detail }). */
 export const getApiErrorMessage = (err: any, fallback: string): string => {
   const detail = err?.response?.data?.detail;
-  return typeof detail === 'string' && detail ? detail : fallback;
+  if (typeof detail === 'string' && detail) return detail;
+  if (Array.isArray(detail) && detail.length > 0 && typeof detail[0]?.msg === 'string') {
+    return detail[0].msg;
+  }
+  return fallback;
 };
 
 export default axiosClient;

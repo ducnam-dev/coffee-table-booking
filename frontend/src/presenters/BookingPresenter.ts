@@ -1,10 +1,11 @@
 import { ReservationModel } from '../models/ReservationModel';
 import { Reservation, OrderItem, CoffeeTable, AppliedPromotion } from '../types';
 import { getApiErrorMessage } from '../config/axiosClient';
+import { VN_PHONE_REGEX, validateBookingDateTime } from '../utils/bookingRules';
 
 export interface BookingViewInterface {
   showLoading: (loading: boolean) => void;
-  showError: (message: string) => void;
+  showError: (message: string, statusCode?: number) => void;
   onBookingSuccess: (reservation: Reservation) => void;
 }
 
@@ -19,12 +20,13 @@ export class BookingPresenter {
     return orderItems.reduce((sum, item) => sum + item.price * item.quantity, 0);
   }
 
-  calculateDeposit(totalDrinkAmount: number): number {
-    // 50,000 VND base table deposit + 30% drink pre-order
-    return 50000 + Math.round(totalDrinkAmount * 0.3);
+  calculateDeposit(_totalDrinkAmount: number): number {
+    // Không thu cọc online; khách thanh toán tại quầy khi đến quán
+    return 0;
   }
 
   async submitReservation(bookingData: {
+    userId?: number;
     customerName: string;
     phone: string;
     email?: string;
@@ -35,10 +37,10 @@ export class BookingPresenter {
     orderItems: OrderItem[];
     specialRequests?: string;
     promotion?: AppliedPromotion | null;
+    idempotencyKey?: string;
   }): Promise<void> {
     const cleanName = bookingData.customerName.trim();
     const cleanPhone = bookingData.phone.replace(/[\s.-]/g, '');
-    const vnPhoneRegex = /^0(3|5|7|8|9)[0-9]{8}$/;
 
     if (!cleanName) {
       this.view.showError('Vui lòng nhập họ và tên người nhận bàn');
@@ -48,49 +50,29 @@ export class BookingPresenter {
       this.view.showError('Vui lòng nhập số điện thoại liên hệ');
       return;
     }
-    if (!vnPhoneRegex.test(cleanPhone)) {
+    if (!VN_PHONE_REGEX.test(cleanPhone)) {
       this.view.showError(
         'Số điện thoại không hợp lệ! Vui lòng nhập đúng số điện thoại di động Việt Nam gồm 10 chữ số (bắt đầu bằng 03, 05, 07, 08 hoặc 09).'
       );
       return;
     }
-    const todayStr = (() => {
-      const now = new Date();
-      const y = now.getFullYear();
-      const m = String(now.getMonth() + 1).padStart(2, '0');
-      const d = String(now.getDate()).padStart(2, '0');
-      return `${y}-${m}-${d}`;
-    })();
 
-    const cleanDate = (bookingData.reservationDate || '').trim();
-    if (!cleanDate) {
-      this.view.showError('Vui lòng chọn ngày đặt bàn');
+    const dtCheck = validateBookingDateTime(
+      bookingData.reservationDate,
+      bookingData.reservationTime
+    );
+    if (!dtCheck.valid) {
+      this.view.showError(dtCheck.message);
       return;
-    }
-    if (cleanDate < todayStr) {
-      this.view.showError(`Không thể chọn ngày trong quá khứ! Vui lòng chọn từ ngày hôm nay (${todayStr}) trở đi.`);
-      return;
-    }
-
-    const cleanTime = (bookingData.reservationTime || '').trim();
-    if (!cleanTime) {
-      this.view.showError('Vui lòng nhập khung giờ bạn muốn đến');
-      return;
-    }
-    const timeRegex = /^([0-1]?[0-9]|2[0-3]):[0-5][0-9]$/;
-    if (!timeRegex.test(cleanTime)) {
-      this.view.showError(
-        'Khung giờ đến không hợp lệ! Vui lòng nhập đúng định dạng giờ:phút (ví dụ: 08:30 hoặc 14:00).'
-      );
-      return;
-    }
-    let normalizedTime = cleanTime;
-    if (/^[0-9]:[0-5][0-9]$/.test(cleanTime)) {
-      normalizedTime = `0${cleanTime}`;
     }
 
     if (!bookingData.selectedTable) {
       this.view.showError('Vui lòng chọn bàn bạn muốn ngồi');
+      return;
+    }
+
+    if (!bookingData.orderItems || bookingData.orderItems.length === 0) {
+      this.view.showError('Đặt bàn bắt buộc phải chọn ít nhất 1 món.');
       return;
     }
 
@@ -101,29 +83,34 @@ export class BookingPresenter {
     try {
       this.view.showLoading(true);
       const res = await ReservationModel.createReservation({
-        customerName: bookingData.customerName,
-        phone: bookingData.phone,
+        userId: bookingData.userId,
+        customerName: cleanName,
+        phone: cleanPhone,
         email: bookingData.email,
         tableId: bookingData.selectedTable.id,
         tableNumber: bookingData.selectedTable.tableNumber,
-        reservationDate: bookingData.reservationDate,
-        reservationTime: normalizedTime,
+        reservationDate: dtCheck.normalizedDate,
+        reservationTime: dtCheck.normalizedTime,
         guestCount: bookingData.guestCount,
         orderItems: bookingData.orderItems,
         promoCode: bookingData.promotion?.code || null,
         discountAmount: discount,
-        totalAmount: drinkTotal - discount,
+        totalAmount: Math.max(0, drinkTotal - discount),
         depositAmount: deposit,
         specialRequests: bookingData.specialRequests,
+        idempotencyKey: bookingData.idempotencyKey,
       });
       this.view.showLoading(false);
       this.view.onBookingSuccess(res);
-    } catch (err) {
+    } catch (err: any) {
       this.view.showLoading(false);
-      this.view.showError(getApiErrorMessage(err, 'Đặt bàn không thành công. Vui lòng thử lại!'));
+      const statusCode = err?.response?.status;
+      this.view.showError(
+        getApiErrorMessage(err, 'Đặt bàn không thành công. Vui lòng kiểm tra kết nối và thử lại!'),
+        statusCode
+      );
     }
   }
 }
 
 export default BookingPresenter;
-

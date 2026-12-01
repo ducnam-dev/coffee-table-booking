@@ -65,9 +65,11 @@ export class AuthPresenter {
       });
       this.view.showLoading(false);
       this.view.onRegisterSuccess(user);
-    } catch {
+    } catch (err) {
       this.view.showLoading(false);
-      this.view.showError('Đăng ký không thành công. Tên đăng nhập có thể đã tồn tại.');
+      this.view.showError(
+        getApiErrorMessage(err, err instanceof Error ? err.message : 'Đăng ký không thành công.')
+      );
     }
   }
 

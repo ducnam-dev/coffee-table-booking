@@ -72,7 +72,7 @@ export class AdminDashboardPresenter {
   }
 
   async rejectReservation(id: number): Promise<void> {
-    await ReservationModel.updateStatus(id, 'CANCELLED');
+    await ReservationModel.updateStatus(id, 'REJECTED');
     await this.loadDashboardData();
   }
 }

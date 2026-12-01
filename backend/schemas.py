@@ -21,7 +21,20 @@ class JwtResponse(BaseModel):
     email: str
     username: str
     fullName: str
+    phone: str = ""
     role: str
+
+class UserProfileResponse(BaseModel):
+    id: int
+    email: str
+    username: str
+    fullName: str
+    phone: str = ""
+    role: str
+
+class UserProfileUpdateRequest(BaseModel):
+    phone: str
+    fullName: Optional[str] = None
 
 class MessageResponse(BaseModel):
     message: str
@@ -50,6 +63,9 @@ class CoffeeTableCreate(CoffeeTableBase):
 
 class CoffeeTable(CoffeeTableBase):
     id: int
+    date: Optional[str] = None
+    dayBookings: List[Dict[str, Any]] = []
+    occupiedCustomerName: Optional[str] = None
 
 # Menu Item Schemas
 class MenuItemBase(BaseModel):
@@ -87,14 +103,18 @@ class ReservationBase(BaseModel):
     guestCount: Optional[int] = 2
     note: Optional[str] = ""
     specialRequests: Optional[str] = ""
-    status: str = "PENDING"  # PENDING, CONFIRMED, CANCELLED
+    status: str = "PENDING"  # PENDING, CONFIRMED, CANCELLED, REJECTED, COMPLETED, NO_SHOW
     orderItems: Optional[List[dict]] = []
     promoCode: Optional[str] = None
     discountAmount: Optional[int] = 0
     totalAmount: Optional[int] = 0
-    depositAmount: Optional[int] = 50000
+    depositAmount: Optional[int] = 0
+    holdMinutes: Optional[int] = 15
+    idempotencyKey: Optional[str] = None
+    cancelReason: Optional[str] = None
     qrCode: Optional[str] = None
     createdAt: Optional[str] = None
+    updatedAt: Optional[str] = None
 
 class ReservationCreate(ReservationBase):
     pass
@@ -168,3 +188,4 @@ class PromotionValidateResponse(BaseModel):
 
 class Promotion(PromotionBase):
     id: int
+    createdAt: Optional[str] = None

@@ -27,6 +27,7 @@ import { logout } from '../../store/slices/authSlice';
 import { UserModel } from '../../models/UserModel';
 import { NEW_BOOKING_EVENT } from '../../components/AdminBookingNotifier';
 import { getApiErrorMessage } from '../../config/axiosClient';
+import { formatDateDDMMYYYY } from '../../utils/dateTime';
 
 const CARD_GAP = 12;
 
@@ -123,8 +124,8 @@ export const AdminDashboardView: React.FC<{ navigation: any }> = ({ navigation }
           <View style={styles.headerActions}>
             <AnimatedScaleButton
               style={styles.bellBtn}
-              accessibilityLabel={`Thông báo đơn chờ duyệt: ${data?.pendingCount || 0} đơn`}
-              onPress={() => navigation.navigate('AdminTables', { initialTab: 'bookings' })}
+              accessibilityLabel={`Mở thông báo quản lý: ${data?.pendingCount || 0} đơn mới`}
+              onPress={() => navigation.navigate('Notifications')}
             >
               <Ionicons
                 name={(data?.pendingCount || 0) > 0 ? 'notifications' : 'notifications-outline'}
@@ -321,11 +322,21 @@ export const AdminDashboardView: React.FC<{ navigation: any }> = ({ navigation }
                     <View style={styles.resInfo}>
                       <Text style={styles.resCustName}>{res.customerName || 'Khách hàng'}</Text>
                       <Text style={styles.resMeta}>
-                        Bàn {res.tableNumber} • {res.reservationDate} lúc {res.reservationTime}
+                        Bàn {res.tableNumber} • {formatDateDDMMYYYY(res.reservationDate) || 'Chưa rõ ngày'} lúc {res.reservationTime}
                       </Text>
                     </View>
                     <Badge
-                      label={res.status === 'COMPLETED' ? 'Khách đã đến' : isConfirmed ? 'Đã duyệt' : isPending ? 'Chờ duyệt' : 'Đã hủy'}
+                      label={
+                        res.status === 'COMPLETED'
+                          ? 'Khách đã đến'
+                          : isConfirmed
+                            ? 'Đã duyệt'
+                            : isPending
+                              ? 'Chờ duyệt'
+                              : res.status === 'REJECTED'
+                                ? 'Đã từ chối'
+                                : 'Đã hủy'
+                      }
                       variant={isConfirmed ? 'success' : isPending ? 'warning' : 'danger'}
                     />
                   </View>

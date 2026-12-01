@@ -1,7 +1,7 @@
 import { axiosClient, isOfflineError } from '../config/axiosClient';
 import { MenuItem } from '../types';
 
-const MOCK_MENU: MenuItem[] = [
+let MOCK_MENU: MenuItem[] = [
   {
     id: 1,
     name: 'Cà Phê Muối Pam Signature',
@@ -98,9 +98,9 @@ export class MenuModel {
           isSignature: m.isSignature || false,
         }));
       }
-      return MOCK_MENU;
+      return MOCK_MENU.map((m) => ({ ...m }));
     } catch {
-      return MOCK_MENU;
+      return MOCK_MENU.map((m) => ({ ...m }));
     }
   }
 
@@ -142,7 +142,7 @@ export class MenuModel {
         image: item.image || 'https://images.unsplash.com/photo-1517256064527-09c73fc73e38?w=500',
         isAvailable: true,
       };
-      MOCK_MENU.push(newItem);
+      MOCK_MENU = [...MOCK_MENU, { ...newItem }];
       return newItem;
     }
   }
@@ -163,8 +163,7 @@ export class MenuModel {
       });
     } catch (err) {
       if (!isOfflineError(err)) throw err;
-      const found = MOCK_MENU.find((m) => m.id === id);
-      if (found) found.isAvailable = available;
+      MOCK_MENU = MOCK_MENU.map((m) => (m.id === id ? { ...m, isAvailable: available } : m));
     }
   }
 }
