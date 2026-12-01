@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useEffect } from 'react';
 import {
   View,
   Text,
@@ -9,6 +9,7 @@ import {
   TouchableOpacity,
   RefreshControl,
   Dimensions,
+  DeviceEventEmitter,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
@@ -23,6 +24,8 @@ import {
 import { useAppDispatch } from '../../store';
 import { logout } from '../../store/slices/authSlice';
 import { UserModel } from '../../models/UserModel';
+import { NEW_BOOKING_EVENT } from '../../components/AdminBookingNotifier';
+import { getApiErrorMessage } from '../../config/axiosClient';
 
 const { width } = Dimensions.get('window');
 
@@ -55,6 +58,12 @@ export const AdminDashboardView: React.FC<{ navigation: any }> = ({ navigation }
   }, []);
 
   useFocusEffect(useCallback(() => { refreshData(); }, [refreshData]));
+
+  // Có đơn đặt bàn mới -> tự tải lại số liệu
+  useEffect(() => {
+    const sub = DeviceEventEmitter.addListener(NEW_BOOKING_EVENT, () => refreshData());
+    return () => sub.remove();
+  }, [refreshData]);
 
   const handleLogout = () => {
     Alert.alert('Đăng Xuất', 'Bạn muốn đăng xuất quyền Quản trị?', [
@@ -104,11 +113,21 @@ export const AdminDashboardView: React.FC<{ navigation: any }> = ({ navigation }
         </View>
         <View style={styles.headerActions}>
           <TouchableOpacity
-            style={styles.switchBtn}
-            onPress={() => navigation.navigate('CustomerTabs')}
+            style={styles.bellBtn}
+            onPress={() => navigation.navigate('AdminTables', { initialTab: 'bookings' })}
           >
-            <Ionicons name="swap-horizontal" size={15} color={colors.textPrimary} />
-            <Text style={styles.switchBtnText}>Giao diện Khách</Text>
+            <Ionicons
+              name={(data?.pendingCount || 0) > 0 ? 'notifications' : 'notifications-outline'}
+              size={20}
+              color={colors.textPrimary}
+            />
+            {(data?.pendingCount || 0) > 0 && (
+              <View style={styles.bellBadge}>
+                <Text style={styles.bellBadgeText}>
+                  {data!.pendingCount > 99 ? '99+' : data!.pendingCount}
+                </Text>
+              </View>
+            )}
           </TouchableOpacity>
           <TouchableOpacity style={styles.logoutBtn} onPress={handleLogout}>
             <Ionicons name="log-out-outline" size={20} color={colors.danger} />
@@ -149,7 +168,7 @@ export const AdminDashboardView: React.FC<{ navigation: any }> = ({ navigation }
             {/* 1. Đơn chờ duyệt (Amber card) */}
             <TouchableOpacity
               style={[styles.metricCard, styles.metricCardAmber]}
-              onPress={() => navigation.navigate('AdminTables')}
+              onPress={() => navigation.navigate('AdminTables', { initialTab: 'bookings' })}
               activeOpacity={0.85}
             >
               <View style={styles.metricCardHeader}>
@@ -253,7 +272,7 @@ export const AdminDashboardView: React.FC<{ navigation: any }> = ({ navigation }
         <FadeInView delay={160} style={styles.section}>
           <View style={styles.sectionHeader}>
             <Text style={styles.sectionTitle}>Đơn Đặt Bàn Mới Nhất</Text>
-            <TouchableOpacity onPress={() => navigation.navigate('AdminTables')}>
+            <TouchableOpacity onPress={() => navigation.navigate('AdminTables', { initialTab: 'bookings' })}>
               <Text style={styles.seeAllText}>Xem tất cả</Text>
             </TouchableOpacity>
           </View>
@@ -265,7 +284,7 @@ export const AdminDashboardView: React.FC<{ navigation: any }> = ({ navigation }
             </View>
           ) : (
             data.recentReservations.map((res) => {
-              const isConfirmed = res.status === 'CONFIRMED';
+              const isConfirmed = res.status === 'CONFIRMED' || res.status === 'COMPLETED';
               const isPending = res.status === 'PENDING';
 
               return (
@@ -302,7 +321,7 @@ export const AdminDashboardView: React.FC<{ navigation: any }> = ({ navigation }
                             : styles.badgeTextDanger,
                         ]}
                       >
-                        {isConfirmed ? 'Đã duyệt' : isPending ? 'Chờ duyệt' : 'Đã hủy'}
+                        {res.status === 'COMPLETED' ? 'Đã đến' : isConfirmed ? 'Đã duyệt' : isPending ? 'Chờ duyệt' : 'Đã hủy'}
                       </Text>
                     </View>
                   </View>
@@ -312,8 +331,11 @@ export const AdminDashboardView: React.FC<{ navigation: any }> = ({ navigation }
                       <TouchableOpacity
                         style={styles.approveBtn}
                         onPress={async () => {
-                          await presenter.approveReservation(res.id);
-                          refreshData();
+                          try {
+                            await presenter.approveReservation(res.id);
+                          } catch (err) {
+                            Alert.alert('Lỗi', getApiErrorMessage(err, 'Không thể duyệt đơn.'));
+                          }
                         }}
                       >
                         <Ionicons name="checkmark" size={15} color={colors.textInverse} />
@@ -321,10 +343,22 @@ export const AdminDashboardView: React.FC<{ navigation: any }> = ({ navigation }
                       </TouchableOpacity>
                       <TouchableOpacity
                         style={styles.rejectBtn}
-                        onPress={async () => {
-                          await presenter.rejectReservation(res.id);
-                          refreshData();
-                        }}
+                        onPress={() =>
+                          Alert.alert('Xác nhận', 'Từ chối đơn đặt bàn này?', [
+                            { text: 'Hủy', style: 'cancel' },
+                            {
+                              text: 'Từ chối',
+                              style: 'destructive',
+                              onPress: async () => {
+                                try {
+                                  await presenter.rejectReservation(res.id);
+                                } catch (err) {
+                                  Alert.alert('Lỗi', getApiErrorMessage(err, 'Không thể từ chối đơn.'));
+                                }
+                              },
+                            },
+                          ])
+                        }
                       >
                         <Text style={styles.rejectBtnText}>Từ Chối</Text>
                       </TouchableOpacity>
@@ -376,22 +410,31 @@ const styles = StyleSheet.create({
     color: colors.textPrimary,
   },
   headerActions: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  switchBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    backgroundColor: colors.surfaceSubtle,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 7,
+  bellBtn: {
+    width: 36,
+    height: 36,
     borderRadius: radius.md,
+    backgroundColor: colors.surfaceSubtle,
     borderWidth: 1,
     borderColor: colors.border,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  switchBtnText: {
-    ...typography.caption,
-    fontWeight: '700',
-    color: colors.textPrimary,
+  bellBadge: {
+    position: 'absolute',
+    top: -5,
+    right: -5,
+    minWidth: 18,
+    height: 18,
+    paddingHorizontal: 4,
+    borderRadius: 9,
+    backgroundColor: colors.danger,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1.5,
+    borderColor: colors.surface,
   },
+  bellBadgeText: { color: '#fff', fontSize: 10, fontWeight: '800' },
   logoutBtn: {
     width: 36,
     height: 36,

@@ -1,4 +1,5 @@
 import { UserModel } from '../models/UserModel';
+import { getApiErrorMessage } from '../config/axiosClient';
 import { User } from '../types';
 
 export interface AuthViewInterface {
@@ -30,9 +31,9 @@ export class AuthPresenter {
       const user = await UserModel.login(username, password);
       this.view.showLoading(false);
       this.view.onLoginSuccess(user);
-    } catch {
+    } catch (err) {
       this.view.showLoading(false);
-      this.view.showError('Đăng nhập thất bại. Vui lòng kiểm tra lại thông tin.');
+      this.view.showError(getApiErrorMessage(err, 'Đăng nhập thất bại. Vui lòng kiểm tra lại thông tin.'));
     }
   }
 

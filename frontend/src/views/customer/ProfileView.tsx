@@ -43,28 +43,6 @@ export const ProfileView: React.FC<ProfileViewProps> = ({ navigation }) => {
     ]);
   };
 
-  const handleSwitchToManager = () => {
-    const isManager = user?.role === 'ROLE_MANAGER' || user?.role === 'ROLE_ADMIN';
-    if (isManager) {
-      navigation.navigate('AdminDashboard');
-    } else {
-      Alert.alert(
-        'Quyền Truy Cập',
-        'Tài khoản hiện tại là Khách Hàng (Customer). Bạn có muốn chuyển sang giao diện Quản Lý (Manager Demo) không?',
-        [
-          { text: 'Hủy', style: 'cancel' },
-          {
-            text: 'Chuyển Sang Quản Lý',
-            onPress: async () => {
-              const managerUser = await UserModel.login('manager', 'manager');
-              dispatch({ type: 'auth/setUser', payload: managerUser });
-            },
-          },
-        ]
-      );
-    }
-  };
-
   return (
     <ScrollView
       style={styles.container}
@@ -182,18 +160,6 @@ export const ProfileView: React.FC<ProfileViewProps> = ({ navigation }) => {
             <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
           </AnimatedScaleButton>
 
-          <View style={styles.divider} />
-
-          {/* Switch to Manager Mode */}
-          <AnimatedScaleButton onPress={handleSwitchToManager} style={styles.menuItem}>
-            <View style={styles.menuItemLeft}>
-              <Ionicons name="shield-checkmark-outline" size={20} color={colors.espresso} />
-              <Text style={[styles.menuItemText, { fontWeight: '700' }]}>
-                {user?.role === 'ROLE_MANAGER' || user?.role === 'ROLE_ADMIN' ? 'Mở Dashboard Quản Lý' : 'Chế Độ Quản Lý (Manager)'}
-              </Text>
-            </View>
-            <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
-          </AnimatedScaleButton>
         </BentoCard>
       </FadeInView>
 

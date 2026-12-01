@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useEffect } from 'react';
 import {
   View,
   Text,
@@ -10,6 +10,7 @@ import {
   TextInput,
   TouchableOpacity,
   RefreshControl,
+  DeviceEventEmitter,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -18,7 +19,9 @@ import { colors, radius, spacing, typography, shadows } from '../../theme/design
 import { AnimatedScaleButton } from '../../components/AnimatedScaleButton';
 import { FadeInView } from '../../components/FadeInView';
 import { TableModel } from '../../models/TableModel';
-import { ReservationModel } from '../../models/ReservationModel';
+import { ReservationModel, TABLE_STATUS_BY_RESERVATION } from '../../models/ReservationModel';
+import { NEW_BOOKING_EVENT } from '../../components/AdminBookingNotifier';
+import { getApiErrorMessage } from '../../config/axiosClient';
 import { CoffeeTable, TableStatus, TableArea, Reservation, ReservationStatus } from '../../types';
 
 const STATUS_CONFIG: Record<string, { label: string; color: string; bg: string; icon: string }> = {
@@ -37,13 +40,20 @@ const AREA_LABELS: Record<string, string> = {
 const RES_STATUS_CONFIG: Record<string, { label: string; color: string; bg: string }> = {
   PENDING:   { label: 'Chờ duyệt', color: '#d97706', bg: '#fef3c7' },
   CONFIRMED: { label: 'Đã duyệt', color: '#16a34a', bg: '#dcfce7' },
+  COMPLETED: { label: 'Khách đã đến', color: '#2563eb', bg: '#dbeafe' },
   CANCELLED: { label: 'Đã hủy',   color: '#dc2626', bg: '#fee2e2' },
 };
 
 type TabType = 'tables' | 'bookings';
 
-export const AdminTablesView: React.FC<{ navigation: any }> = ({ navigation }) => {
-  const [activeTab, setActiveTab] = useState<TabType>('tables');
+export const AdminTablesView: React.FC<{ navigation: any; route?: any }> = ({ navigation, route }) => {
+  const initialTab: TabType | undefined = route?.params?.initialTab;
+  const [activeTab, setActiveTab] = useState<TabType>(initialTab || 'tables');
+
+  // Mở từ thông báo / chuông -> chuyển thẳng sang tab Đặt bàn
+  useEffect(() => {
+    if (initialTab) setActiveTab(initialTab);
+  }, [initialTab, route?.params]);
 
   // Tables state
   const [tables, setTables] = useState<CoffeeTable[]>([]);
@@ -92,30 +102,51 @@ export const AdminTablesView: React.FC<{ navigation: any }> = ({ navigation }) =
     }, [])
   );
 
+  // Có đơn đặt bàn mới -> tự tải lại danh sách đơn và trạng thái bàn
+  useEffect(() => {
+    const sub = DeviceEventEmitter.addListener(NEW_BOOKING_EVENT, () => {
+      loadReservations(true);
+      loadTables(true);
+    });
+    return () => sub.remove();
+  }, []);
+
   const handleChangeStatus = async (table: CoffeeTable, nextStatus: TableStatus) => {
     if (table.status === nextStatus) return;
     setUpdatingId(table.id);
     try {
       await TableModel.updateTableStatus(table.id, nextStatus);
       setTables(prev => prev.map(t => t.id === table.id ? { ...t, status: nextStatus } : t));
-    } catch {
-      Alert.alert('Lỗi', 'Không thể cập nhật trạng thái bàn.');
+    } catch (err) {
+      Alert.alert('Lỗi', getApiErrorMessage(err, 'Không thể cập nhật trạng thái bàn.'));
     } finally {
       setUpdatingId(null);
     }
   };
 
-  const handleUpdateResStatus = async (id: number, status: ReservationStatus) => {
-    setApprovingId(id);
+  const handleUpdateResStatus = async (reservation: Reservation, status: ReservationStatus) => {
+    setApprovingId(reservation.id);
     try {
-      await ReservationModel.updateStatus(id, status);
-      setReservations(prev => prev.map(r => r.id === id ? { ...r, status } : r));
-      if (status === 'CONFIRMED') {
-        // Reload tables too so status updates
-        loadTables();
+      await ReservationModel.updateStatus(reservation.id, status);
+      setReservations(prev => prev.map(r => (r.id === reservation.id ? { ...r, status } : r)));
+
+      // Đồng bộ ngay trạng thái bàn trên giao diện, sau đó tải lại từ server
+      const nextTableStatus = TABLE_STATUS_BY_RESERVATION[status];
+      if (reservation.tableId && nextTableStatus) {
+        setTables(prev =>
+          prev.map(t => (t.id === reservation.tableId ? { ...t, status: nextTableStatus } : t))
+        );
       }
-    } catch {
-      Alert.alert('Lỗi', 'Không thể cập nhật đơn đặt bàn.');
+      await loadTables(true);
+
+      const messages: Partial<Record<ReservationStatus, string>> = {
+        CONFIRMED: `Đã duyệt đơn. Bàn ${reservation.tableNumber} chuyển sang "Đã đặt".`,
+        COMPLETED: `Khách đã nhận bàn. Bàn ${reservation.tableNumber} chuyển sang "Có khách".`,
+        CANCELLED: `Đã hủy đơn. Bàn ${reservation.tableNumber} chuyển về "Trống".`,
+      };
+      if (messages[status]) Alert.alert('✅ Thành công', messages[status]);
+    } catch (err) {
+      Alert.alert('Lỗi', getApiErrorMessage(err, 'Không thể cập nhật đơn đặt bàn.'));
     } finally {
       setApprovingId(null);
     }
@@ -141,8 +172,8 @@ export const AdminTablesView: React.FC<{ navigation: any }> = ({ navigation }) =
       setCapacity('4');
       await loadTables();
       Alert.alert('✅ Thành công', 'Đã thêm bàn mới!');
-    } catch {
-      Alert.alert('Lỗi', 'Không thể thêm bàn lúc này.');
+    } catch (err) {
+      Alert.alert('Lỗi', getApiErrorMessage(err, 'Không thể thêm bàn lúc này.'));
     } finally {
       setSaving(false);
     }
@@ -251,14 +282,14 @@ export const AdminTablesView: React.FC<{ navigation: any }> = ({ navigation }) =
     >
       {/* Filter chips */}
       <View style={styles.filterRow}>
-        {(['ALL', 'PENDING', 'CONFIRMED', 'CANCELLED'] as const).map(s => (
+        {(['ALL', 'PENDING', 'CONFIRMED', 'COMPLETED', 'CANCELLED'] as const).map(s => (
           <TouchableOpacity
             key={s}
             onPress={() => setResFilter(s)}
             style={[styles.filterChip, resFilter === s && styles.filterChipActive]}
           >
             <Text style={[styles.filterChipText, resFilter === s && styles.filterChipTextActive]}>
-              {s === 'ALL' ? 'Tất cả' : s === 'PENDING' ? `Chờ duyệt${pendingCount > 0 ? ` (${pendingCount})` : ''}` : s === 'CONFIRMED' ? 'Đã duyệt' : 'Đã hủy'}
+              {s === 'ALL' ? 'Tất cả' : s === 'PENDING' ? `Chờ duyệt${pendingCount > 0 ? ` (${pendingCount})` : ''}` : s === 'CONFIRMED' ? 'Đã duyệt' : s === 'COMPLETED' ? 'Đã đến' : 'Đã hủy'}
             </Text>
           </TouchableOpacity>
         ))}
@@ -337,7 +368,7 @@ export const AdminTablesView: React.FC<{ navigation: any }> = ({ navigation }) =
                       <>
                         <TouchableOpacity
                           style={styles.approveBtn}
-                          onPress={() => handleUpdateResStatus(r.id, 'CONFIRMED')}
+                          onPress={() => handleUpdateResStatus(r, 'CONFIRMED')}
                         >
                           <Ionicons name="checkmark-circle-outline" size={16} color="#fff" />
                           <Text style={styles.approveBtnText}>Phê Duyệt</Text>
@@ -347,7 +378,7 @@ export const AdminTablesView: React.FC<{ navigation: any }> = ({ navigation }) =
                           onPress={() =>
                             Alert.alert('Xác nhận', 'Từ chối đơn đặt bàn này?', [
                               { text: 'Hủy', style: 'cancel' },
-                              { text: 'Từ chối', style: 'destructive', onPress: () => handleUpdateResStatus(r.id, 'CANCELLED') },
+                              { text: 'Từ chối', style: 'destructive', onPress: () => handleUpdateResStatus(r, 'CANCELLED') },
                             ])
                           }
                         >
@@ -359,17 +390,33 @@ export const AdminTablesView: React.FC<{ navigation: any }> = ({ navigation }) =
                   </View>
                 )}
                 {r.status === 'CONFIRMED' && (
-                  <TouchableOpacity
-                    style={styles.cancelBtn}
-                    onPress={() =>
-                      Alert.alert('Xác nhận', 'Hủy đơn đã duyệt này?', [
-                        { text: 'Không', style: 'cancel' },
-                        { text: 'Hủy đơn', style: 'destructive', onPress: () => handleUpdateResStatus(r.id, 'CANCELLED') },
-                      ])
-                    }
-                  >
-                    <Text style={styles.cancelBtnText}>Hủy đơn</Text>
-                  </TouchableOpacity>
+                  <View style={styles.resActions}>
+                    {isApproving ? (
+                      <ActivityIndicator color={colors.primary} />
+                    ) : (
+                      <>
+                        <TouchableOpacity
+                          style={styles.checkinBtn}
+                          onPress={() => handleUpdateResStatus(r, 'COMPLETED')}
+                        >
+                          <Ionicons name="enter-outline" size={16} color="#fff" />
+                          <Text style={styles.approveBtnText}>Khách đã đến</Text>
+                        </TouchableOpacity>
+                        <TouchableOpacity
+                          style={styles.rejectBtn}
+                          onPress={() =>
+                            Alert.alert('Xác nhận', 'Hủy đơn đã duyệt này?', [
+                              { text: 'Không', style: 'cancel' },
+                              { text: 'Hủy đơn', style: 'destructive', onPress: () => handleUpdateResStatus(r, 'CANCELLED') },
+                            ])
+                          }
+                        >
+                          <Ionicons name="close-circle-outline" size={16} color={colors.danger} />
+                          <Text style={styles.rejectBtnText}>Hủy đơn</Text>
+                        </TouchableOpacity>
+                      </>
+                    )}
+                  </View>
                 )}
               </View>
             </FadeInView>
@@ -538,7 +585,7 @@ const styles = StyleSheet.create({
   tabBar: {
     flexDirection: 'row',
     backgroundColor: '#fff',
-    paddingHorizontal: spacing.md,
+    paddingHorizontal: spacing.lg,
     paddingBottom: spacing.xs,
     borderBottomWidth: 1,
     borderBottomColor: colors.border,
@@ -559,7 +606,7 @@ const styles = StyleSheet.create({
   tabTextActive: { color: colors.primaryDark, fontWeight: '800' },
   badge: { color: '#dc2626', fontWeight: '800' },
 
-  scroll: { padding: spacing.md, paddingBottom: 80 },
+  scroll: { paddingHorizontal: spacing.lg, paddingTop: spacing.md, paddingBottom: 80 },
 
   // Summary
   summaryRow: { flexDirection: 'row', gap: spacing.sm, marginBottom: spacing.md },
@@ -585,19 +632,18 @@ const styles = StyleSheet.create({
 
   // Status buttons
   statusRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
     marginTop: spacing.md,
     paddingTop: spacing.sm,
     borderTopWidth: 1,
     borderTopColor: colors.border,
+    gap: spacing.sm,
   },
   statusRowLabel: { ...typography.caption, color: colors.textMuted, fontSize: 11 },
-  statusBtnGroup: { flexDirection: 'row', gap: 6 },
+  statusBtnGroup: { flexDirection: 'row', gap: spacing.sm },
   statusBtn: {
-    paddingHorizontal: 10,
-    paddingVertical: 6,
+    flex: 1,
+    paddingHorizontal: 6,
+    paddingVertical: 8,
     borderRadius: 20,
     borderWidth: 1.5,
     alignItems: 'center',
@@ -612,7 +658,7 @@ const styles = StyleSheet.create({
   // Filter
   filterRow: { flexDirection: 'row', gap: spacing.xs, marginBottom: spacing.md, flexWrap: 'wrap' },
   filterChip: {
-    paddingHorizontal: spacing.md,
+    paddingHorizontal: spacing.sm + 2,
     paddingVertical: 7,
     borderRadius: 20,
     backgroundColor: '#fff',
@@ -669,11 +715,11 @@ const styles = StyleSheet.create({
     backgroundColor: '#fee2e2', borderWidth: 1.5, borderColor: '#dc2626',
   },
   rejectBtnText: { color: '#dc2626', fontWeight: '800', fontSize: 14 },
-  cancelBtn: {
-    marginTop: spacing.sm, height: 36, borderRadius: radius.md,
-    backgroundColor: colors.surfaceSubtle, alignItems: 'center', justifyContent: 'center',
+  checkinBtn: {
+    flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
+    gap: 6, height: 42, borderRadius: radius.lg,
+    backgroundColor: '#2563eb',
   },
-  cancelBtnText: { ...typography.caption, color: colors.textMuted, fontWeight: '600' },
 
   // Modal
   modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' },

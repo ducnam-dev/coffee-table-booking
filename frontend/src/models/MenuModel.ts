@@ -1,4 +1,4 @@
-import { axiosClient } from '../config/axiosClient';
+import { axiosClient, isOfflineError } from '../config/axiosClient';
 import { MenuItem } from '../types';
 
 const MOCK_MENU: MenuItem[] = [
@@ -131,7 +131,8 @@ export class MenuModel {
         image: item.image || 'https://images.unsplash.com/photo-1517256064527-09c73fc73e38?w=500',
         isAvailable: res.data.available,
       };
-    } catch {
+    } catch (err) {
+      if (!isOfflineError(err)) throw err;
       const newItem: MenuItem = {
         id: Date.now(),
         name: item.name || 'Món mới',
@@ -143,6 +144,27 @@ export class MenuModel {
       };
       MOCK_MENU.push(newItem);
       return newItem;
+    }
+  }
+
+  /** Đánh dấu còn hàng / hết hàng và lưu lên server. */
+  static async setAvailability(id: number, available: boolean): Promise<void> {
+    try {
+      // Lấy bản gốc trên server để giữ nguyên danh mục/giá/mô tả
+      const list = await axiosClient.get('/menu');
+      const raw = (list.data || []).find((m: any) => m.id === id);
+      if (!raw) throw new Error('Không tìm thấy món');
+      await axiosClient.put(`/menu/${id}`, {
+        name: raw.name,
+        category: raw.category,
+        price: raw.price,
+        description: raw.description || '',
+        available,
+      });
+    } catch (err) {
+      if (!isOfflineError(err)) throw err;
+      const found = MOCK_MENU.find((m) => m.id === id);
+      if (found) found.isAvailable = available;
     }
   }
 }

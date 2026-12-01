@@ -15,6 +15,14 @@ import { FadeInView } from '../../components/FadeInView';
 import { BentoCard } from '../../components/BentoCard';
 import { Badge } from '../../components/Badge';
 import { ReservationModel } from '../../models/ReservationModel';
+import { getApiErrorMessage } from '../../config/axiosClient';
+
+const STATUS_LABEL: Record<string, string> = {
+  PENDING: 'Chờ duyệt',
+  CONFIRMED: 'Đã duyệt',
+  COMPLETED: 'Khách đã đến',
+  CANCELLED: 'Đã hủy',
+};
 import { Reservation, ReservationStatus } from '../../types';
 
 export const AdminBookingsView: React.FC<{ navigation: any }> = ({ navigation }) => {
@@ -34,9 +42,13 @@ export const AdminBookingsView: React.FC<{ navigation: any }> = ({ navigation })
   }, []);
 
   const handleUpdateStatus = async (id: number, status: ReservationStatus) => {
-    await ReservationModel.updateStatus(id, status);
-    await loadData();
-    Alert.alert('Thành công', `Đã chuyển trạng thái sang ${status}`);
+    try {
+      await ReservationModel.updateStatus(id, status);
+      await loadData();
+      Alert.alert('Thành công', `Đơn đã chuyển sang "${STATUS_LABEL[status]}"`);
+    } catch (err) {
+      Alert.alert('Lỗi', getApiErrorMessage(err, 'Không thể cập nhật đơn đặt bàn.'));
+    }
   };
 
   const filtered = reservations.filter((r) => filter === 'ALL' || r.status === filter);
@@ -80,8 +92,8 @@ export const AdminBookingsView: React.FC<{ navigation: any }> = ({ navigation })
                     <Text style={styles.phone}>SĐT: {r.phone}</Text>
                   </View>
                   <Badge
-                    label={r.status}
-                    variant={r.status === 'CONFIRMED' ? 'success' : r.status === 'PENDING' ? 'warning' : 'danger'}
+                    label={STATUS_LABEL[r.status] || r.status}
+                    variant={r.status === 'CONFIRMED' || r.status === 'COMPLETED' ? 'success' : r.status === 'PENDING' ? 'warning' : 'danger'}
                   />
                 </View>
 
@@ -116,7 +128,12 @@ export const AdminBookingsView: React.FC<{ navigation: any }> = ({ navigation })
                       <Text style={styles.approveText}>Phê Duyệt</Text>
                     </AnimatedScaleButton>
                     <AnimatedScaleButton
-                      onPress={() => handleUpdateStatus(r.id, 'CANCELLED')}
+                      onPress={() =>
+                        Alert.alert('Xác nhận', 'Từ chối đơn đặt bàn này?', [
+                          { text: 'Hủy', style: 'cancel' },
+                          { text: 'Từ chối', style: 'destructive', onPress: () => handleUpdateStatus(r.id, 'CANCELLED') },
+                        ])
+                      }
                       style={styles.rejectBtn}
                     >
                       <Text style={styles.rejectText}>Từ Chối</Text>

@@ -40,7 +40,10 @@ export class AdminDashboardPresenter {
 
       const pendingCount = reservations.filter((r) => r.status === 'PENDING').length;
       const confirmedCount = reservations.filter((r) => r.status === 'CONFIRMED').length;
-      const totalRevenue = reservations.reduce((sum, r) => sum + (r.totalAmount || 0), 0);
+      // Doanh thu chỉ tính đơn đã duyệt / khách đã đến (bỏ đơn chờ duyệt và đơn đã hủy)
+      const totalRevenue = reservations
+        .filter((r) => r.status === 'CONFIRMED' || r.status === 'COMPLETED')
+        .reduce((sum, r) => sum + (r.totalAmount || 0), 0);
       const availableTables = tables.filter((t) => t.status === 'AVAILABLE').length;
       const occupancyRate = tables.length > 0 ? Math.round(((tables.length - availableTables) / tables.length) * 100) : 0;
 

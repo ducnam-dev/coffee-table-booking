@@ -17,6 +17,7 @@ import { AnimatedScaleButton } from '../../components/AnimatedScaleButton';
 import { FadeInView } from '../../components/FadeInView';
 import { BentoCard } from '../../components/BentoCard';
 import { Badge } from '../../components/Badge';
+import { getApiErrorMessage } from '../../config/axiosClient';
 import { MenuModel } from '../../models/MenuModel';
 import { MenuItem, MenuCategory } from '../../types';
 
@@ -43,13 +44,15 @@ export const AdminMenuView: React.FC<{ navigation: any }> = ({ navigation }) => 
     loadData();
   }, []);
 
-  const handleToggleAvailable = (item: MenuItem) => {
-    item.isAvailable = !item.isAvailable;
-    setItems([...items]);
-    Alert.alert(
-      'Cập nhật món',
-      `${item.name} hiện ${item.isAvailable ? 'CÒN HÀNG' : 'HẾT HÀNG'}`
-    );
+  const handleToggleAvailable = async (item: MenuItem) => {
+    const next = !item.isAvailable;
+    try {
+      await MenuModel.setAvailability(item.id, next);
+      setItems(prev => prev.map(m => (m.id === item.id ? { ...m, isAvailable: next } : m)));
+      Alert.alert('Cập nhật món', `${item.name} hiện ${next ? 'CÒN HÀNG' : 'HẾT HÀNG'}`);
+    } catch (err) {
+      Alert.alert('Lỗi', getApiErrorMessage(err, 'Không thể cập nhật món.'));
+    }
   };
 
   const handleCreateMenuItem = async () => {
@@ -73,8 +76,8 @@ export const AdminMenuView: React.FC<{ navigation: any }> = ({ navigation }) => 
       setPrice('45000');
       await loadData();
       Alert.alert('Thành công', 'Đã thêm món mới vào thực đơn!');
-    } catch {
-      Alert.alert('Lỗi', 'Không thể thêm món lúc này.');
+    } catch (err) {
+      Alert.alert('Lỗi', getApiErrorMessage(err, 'Không thể thêm món lúc này.'));
     } finally {
       setSaving(false);
     }

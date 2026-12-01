@@ -34,5 +34,14 @@ axiosClient.interceptors.response.use(
   }
 );
 
+/** true nếu lỗi do không kết nối được server (mất mạng / server tắt / timeout). */
+export const isOfflineError = (err: any): boolean => !err?.response;
+
+/** Lấy thông báo lỗi tiếng Việt từ server (FastAPI trả về { detail }). */
+export const getApiErrorMessage = (err: any, fallback: string): string => {
+  const detail = err?.response?.data?.detail;
+  return typeof detail === 'string' && detail ? detail : fallback;
+};
+
 export default axiosClient;
 
