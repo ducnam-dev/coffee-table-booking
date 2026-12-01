@@ -1,5 +1,6 @@
 import { ReservationModel } from '../models/ReservationModel';
-import { Reservation, OrderItem, CoffeeTable } from '../types';
+import { Reservation, OrderItem, CoffeeTable, AppliedPromotion } from '../types';
+import { getApiErrorMessage } from '../config/axiosClient';
 
 export interface BookingViewInterface {
   showLoading: (loading: boolean) => void;
@@ -33,6 +34,7 @@ export class BookingPresenter {
     guestCount: number;
     orderItems: OrderItem[];
     specialRequests?: string;
+    promotion?: AppliedPromotion | null;
   }): Promise<void> {
     const cleanName = bookingData.customerName.trim();
     const cleanPhone = bookingData.phone.replace(/[\s.-]/g, '');
@@ -93,7 +95,8 @@ export class BookingPresenter {
     }
 
     const drinkTotal = this.calculateTotal(bookingData.orderItems);
-    const deposit = this.calculateDeposit(drinkTotal);
+    const discount = bookingData.promotion ? Math.min(bookingData.promotion.discountAmount, drinkTotal) : 0;
+    const deposit = this.calculateDeposit(drinkTotal - discount);
 
     try {
       this.view.showLoading(true);
@@ -107,15 +110,17 @@ export class BookingPresenter {
         reservationTime: normalizedTime,
         guestCount: bookingData.guestCount,
         orderItems: bookingData.orderItems,
-        totalAmount: drinkTotal,
+        promoCode: bookingData.promotion?.code || null,
+        discountAmount: discount,
+        totalAmount: drinkTotal - discount,
         depositAmount: deposit,
         specialRequests: bookingData.specialRequests,
       });
       this.view.showLoading(false);
       this.view.onBookingSuccess(res);
-    } catch {
+    } catch (err) {
       this.view.showLoading(false);
-      this.view.showError('Đặt bàn không thành công. Vui lòng thử lại!');
+      this.view.showError(getApiErrorMessage(err, 'Đặt bàn không thành công. Vui lòng thử lại!'));
     }
   }
 }

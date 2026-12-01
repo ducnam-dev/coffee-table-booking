@@ -22,7 +22,8 @@ import { addReservation, clearCurrentBooking } from '../../store/slices/bookings
 import { clearCart } from '../../store/slices/menuSlice';
 import { setTables } from '../../store/slices/tablesSlice';
 import { TableModel } from '../../models/TableModel';
-import { CoffeeTable, Reservation } from '../../types';
+import { PromotionModel } from '../../models/PromotionModel';
+import { CoffeeTable, Reservation, Promotion, AppliedPromotion } from '../../types';
 
 export const getLocalDateString = (d: Date = new Date()): string => {
   const year = d.getFullYear();
@@ -127,6 +128,17 @@ export const BookingView: React.FC<BookingViewProps> = ({ route, navigation }) =
   const [specialRequests, setSpecialRequests] = useState('');
   const [loading, setLoading] = useState(false);
 
+  // Mã khuyến mãi
+  const [promoInput, setPromoInput] = useState('');
+  const [promoError, setPromoError] = useState('');
+  const [applyingPromo, setApplyingPromo] = useState(false);
+  const [appliedPromo, setAppliedPromo] = useState<AppliedPromotion | null>(null);
+  const [activePromos, setActivePromos] = useState<Promotion[]>([]);
+
+  useEffect(() => {
+    PromotionModel.getActivePromotions().then(setActivePromos).catch(() => setActivePromos([]));
+  }, []);
+
   useEffect(() => {
     if (tables.length === 0) {
       TableModel.getAllTables().then((data) => {
@@ -158,7 +170,45 @@ export const BookingView: React.FC<BookingViewProps> = ({ route, navigation }) =
   const presenter = new BookingPresenter(viewCallbacks);
 
   const drinkTotal = presenter.calculateTotal(cart);
-  const depositAmount = presenter.calculateDeposit(drinkTotal);
+  const discountAmount = appliedPromo ? Math.min(appliedPromo.discountAmount, drinkTotal) : 0;
+  const depositAmount = presenter.calculateDeposit(drinkTotal - discountAmount);
+
+  const applyPromo = async (rawCode: string) => {
+    const code = rawCode.trim().toUpperCase();
+    setPromoInput(code);
+    setPromoError('');
+    if (!code) {
+      setPromoError('Vui lòng nhập mã khuyến mãi');
+      return;
+    }
+    setApplyingPromo(true);
+    try {
+      const result = await PromotionModel.validateCode(code, drinkTotal);
+      setAppliedPromo(result);
+    } catch (err: any) {
+      setAppliedPromo(null);
+      setPromoError(err?.message || 'Không thể áp dụng mã khuyến mãi');
+    } finally {
+      setApplyingPromo(false);
+    }
+  };
+
+  const removePromo = () => {
+    setAppliedPromo(null);
+    setPromoInput('');
+    setPromoError('');
+  };
+
+  // Giỏ món thay đổi -> tính lại mức giảm (hoặc gỡ mã nếu không còn đủ điều kiện)
+  useEffect(() => {
+    if (!appliedPromo) return;
+    PromotionModel.validateCode(appliedPromo.code, drinkTotal)
+      .then(setAppliedPromo)
+      .catch((err: any) => {
+        setAppliedPromo(null);
+        setPromoError(err?.message || 'Mã khuyến mãi không còn hợp lệ');
+      });
+  }, [drinkTotal]);
 
   const availableTables = tables.filter((t) => t.status === 'AVAILABLE');
 
@@ -427,6 +477,90 @@ export const BookingView: React.FC<BookingViewProps> = ({ route, navigation }) =
           </BentoCard>
         </FadeInView>
 
+        {/* 6. Promotion Code */}
+        <FadeInView delay={330} style={styles.sectionWrap}>
+          <Text style={styles.sectionHeading}>6. Mã Khuyến Mãi</Text>
+          <BentoCard variant="elevated" padding="md">
+            {appliedPromo ? (
+              <View style={styles.promoApplied}>
+                <Ionicons name="pricetag" size={20} color={colors.success} />
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.promoAppliedCode}>{appliedPromo.code}</Text>
+                  <Text style={styles.promoAppliedDesc}>
+                    {appliedPromo.title} • Giảm {appliedPromo.discountAmount.toLocaleString('vi-VN')} đ
+                  </Text>
+                </View>
+                <AnimatedScaleButton onPress={removePromo} style={styles.promoRemoveBtn}>
+                  <Text style={styles.promoRemoveText}>Gỡ</Text>
+                </AnimatedScaleButton>
+              </View>
+            ) : (
+              <>
+                <View style={styles.promoRow}>
+                  <TextInput
+                    style={[styles.input, styles.promoInput, promoError ? styles.promoInputError : null]}
+                    value={promoInput}
+                    onChangeText={(t) => {
+                      setPromoInput(t.toUpperCase());
+                      if (promoError) setPromoError('');
+                    }}
+                    placeholder="Nhập mã, VD: PAMWELCOME"
+                    placeholderTextColor={colors.textMuted}
+                    autoCapitalize="characters"
+                    autoCorrect={false}
+                    returnKeyType="done"
+                    onSubmitEditing={() => applyPromo(promoInput)}
+                  />
+                  <AnimatedScaleButton
+                    onPress={() => applyPromo(promoInput)}
+                    style={styles.promoApplyBtn}
+                    disabled={applyingPromo}
+                  >
+                    {applyingPromo ? (
+                      <ActivityIndicator color={colors.textInverse} size="small" />
+                    ) : (
+                      <Text style={styles.promoApplyText}>Áp dụng</Text>
+                    )}
+                  </AnimatedScaleButton>
+                </View>
+                {promoError ? <Text style={styles.promoErrorText}>{promoError}</Text> : null}
+
+                {activePromos.length > 0 && (
+                  <View style={styles.promoList}>
+                    <Text style={styles.promoListTitle}>Mã đang có:</Text>
+                    {activePromos.map((p) => {
+                      const enough = drinkTotal >= (p.minOrderValue || 0);
+                      return (
+                        <AnimatedScaleButton
+                          key={p.id}
+                          onPress={() => applyPromo(p.code)}
+                          style={[styles.promoChip, !enough && styles.promoChipDisabled]}
+                        >
+                          <View style={{ flex: 1 }}>
+                            <Text style={styles.promoChipCode}>{p.code} • -{p.discountPercent}%</Text>
+                            <Text style={styles.promoChipDesc} numberOfLines={1}>
+                              {p.minOrderValue
+                                ? `Món đặt trước từ ${p.minOrderValue.toLocaleString('vi-VN')} đ`
+                                : 'Không yêu cầu tối thiểu'}
+                              {p.maxDiscount ? ` • Giảm tối đa ${p.maxDiscount.toLocaleString('vi-VN')} đ` : ''}
+                            </Text>
+                          </View>
+                          <Text style={[styles.promoChipAction, !enough && { color: colors.textMuted }]}>
+                            {enough ? 'Dùng' : 'Chưa đủ'}
+                          </Text>
+                        </AnimatedScaleButton>
+                      );
+                    })}
+                  </View>
+                )}
+                <Text style={styles.promoHint}>
+                  * Mã giảm giá áp dụng trên tiền món đặt trước ở mục 4.
+                </Text>
+              </>
+            )}
+          </BentoCard>
+        </FadeInView>
+
         {/* Deposit Calculation Summary */}
         <FadeInView delay={360} style={styles.sectionWrap}>
           <BentoCard variant="amber" padding="lg">
@@ -439,6 +573,16 @@ export const BookingView: React.FC<BookingViewProps> = ({ route, navigation }) =
               <Text style={styles.summaryLabel}>Tiền món đặt trước ({cart.length} món):</Text>
               <Text style={styles.summaryVal}>{drinkTotal.toLocaleString('vi-VN')} đ</Text>
             </View>
+            {discountAmount > 0 && (
+              <View style={styles.summaryRow}>
+                <Text style={[styles.summaryLabel, { color: colors.success }]}>
+                  Giảm giá ({appliedPromo?.code}):
+                </Text>
+                <Text style={[styles.summaryVal, { color: colors.success }]}>
+                  -{discountAmount.toLocaleString('vi-VN')} đ
+                </Text>
+              </View>
+            )}
             <View style={styles.summaryDivider} />
             <View style={styles.summaryRow}>
               <Text style={styles.summaryTotalLabel}>Tổng cọc cần thanh toán:</Text>
@@ -470,6 +614,7 @@ export const BookingView: React.FC<BookingViewProps> = ({ route, navigation }) =
               guestCount,
               orderItems: cart,
               specialRequests,
+              promotion: appliedPromo,
             })
           }
           style={styles.submitBtn}
@@ -770,6 +915,57 @@ const styles = StyleSheet.create({
     color: colors.primaryDark,
     fontWeight: '700',
   },
+  promoRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  promoInput: { flex: 1, marginBottom: 0, letterSpacing: 1 },
+  promoInputError: { borderColor: colors.danger },
+  promoApplyBtn: {
+    height: 44,
+    paddingHorizontal: spacing.lg,
+    borderRadius: radius.md,
+    backgroundColor: colors.espresso,
+    alignItems: 'center',
+    justifyContent: 'center',
+    minWidth: 92,
+  },
+  promoApplyText: { color: colors.textInverse, fontWeight: '800' },
+  promoErrorText: { ...typography.caption, color: colors.danger, marginTop: spacing.xs },
+  promoList: { marginTop: spacing.md, gap: spacing.xs },
+  promoListTitle: { ...typography.caption, color: colors.textSecondary, fontWeight: '700' },
+  promoChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    padding: spacing.sm,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderStyle: 'dashed',
+    borderColor: colors.primary,
+    backgroundColor: colors.primarySubtle,
+  },
+  promoChipDisabled: { borderColor: colors.border, backgroundColor: colors.surfaceSubtle },
+  promoChipCode: { ...typography.bodySmall, fontWeight: '800', color: colors.textPrimary },
+  promoChipDesc: { ...typography.caption, color: colors.textSecondary, marginTop: 2 },
+  promoChipAction: { ...typography.caption, fontWeight: '800', color: colors.primaryDark },
+  promoHint: { ...typography.caption, color: colors.textMuted, marginTop: spacing.sm, fontStyle: 'italic' },
+  promoApplied: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    padding: spacing.sm,
+    borderRadius: radius.md,
+    backgroundColor: colors.successSubtle,
+  },
+  promoAppliedCode: { ...typography.bodyLarge, fontWeight: '800', color: colors.success },
+  promoAppliedDesc: { ...typography.caption, color: colors.textSecondary, marginTop: 2 },
+  promoRemoveBtn: {
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.xs,
+    borderRadius: radius.md,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  promoRemoveText: { ...typography.caption, fontWeight: '700', color: colors.danger },
   summaryTitle: {
     ...typography.bodyLarge,
     fontWeight: '800',
