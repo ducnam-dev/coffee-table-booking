@@ -69,7 +69,9 @@ export class ReservationModel {
           reservationTime: r.timeDisplay || (r.reservationTime ? r.reservationTime.split('T')[1]?.slice(0, 5) : '19:00'),
           guestCount: r.guestNumber || r.guestCount || 2,
           orderItems: r.orderItems || [],
-          totalAmount: r.totalAmount || 50000,
+          promoCode: r.promoCode || null,
+          discountAmount: r.discountAmount || 0,
+          totalAmount: r.totalAmount ?? 0,
           depositAmount: r.depositAmount || 0,
           status: r.status || 'PENDING',
           specialRequests: r.note || r.specialRequests || '',
@@ -87,7 +89,8 @@ export class ReservationModel {
     try {
       const res = await axiosClient.post('/reservations', data);
       return res.data;
-    } catch {
+    } catch (err) {
+      if (!isOfflineError(err)) throw err;
       const newRes: Reservation = {
         id: Date.now(),
         customerName: data.customerName || 'Khách đặt',
@@ -99,7 +102,9 @@ export class ReservationModel {
         reservationTime: data.reservationTime || '10:00',
         guestCount: data.guestCount || 2,
         orderItems: data.orderItems || [],
-        totalAmount: data.totalAmount || 50000,
+        promoCode: data.promoCode || null,
+        discountAmount: data.discountAmount || 0,
+        totalAmount: data.totalAmount ?? 0,
         depositAmount: data.depositAmount || 50000,
         status: 'PENDING',
         specialRequests: data.specialRequests || '',

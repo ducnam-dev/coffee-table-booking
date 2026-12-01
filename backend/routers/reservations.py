@@ -4,6 +4,7 @@ from fastapi import APIRouter, HTTPException, Query, Depends, Header
 from schemas import Reservation, ReservationCreate, StatusUpdateRequest
 from database import db
 from middleware import get_current_user, require_role
+from routers.promotions import evaluate_promotion
 
 router = APIRouter(prefix="/api/reservations", tags=["reservations"])
 
@@ -52,6 +53,20 @@ def create_reservation(res_data: ReservationCreate):
                 t["status"] = "RESERVED"
                 break
 
+    # Áp mã khuyến mãi: server tự tính lại, không tin số tiền client gửi lên
+    order_items = res_data.orderItems or []
+    promo_code = None
+    discount_amount = 0
+    total_amount = res_data.totalAmount or 0
+    deposit_amount = res_data.depositAmount or 50000
+    if res_data.promoCode:
+        drink_total = sum(int(i.get("price", 0)) * int(i.get("quantity", 1)) for i in order_items)
+        promo = evaluate_promotion(res_data.promoCode, drink_total)
+        promo_code = promo["code"]
+        discount_amount = promo["discountAmount"]
+        total_amount = drink_total - discount_amount
+        deposit_amount = 50000 + round(total_amount * 0.3)
+
     table_num = res_data.tableNumber or (matched_table.get("tableNumber") if matched_table else (f"B0{table_id}" if table_id else "B01"))
     today_str = time.strftime("%Y-%m-%d")
     res_date = res_data.reservationDate or today_str
@@ -76,9 +91,11 @@ def create_reservation(res_data: ReservationCreate):
         "note": note,
         "specialRequests": note,
         "status": res_data.status or "PENDING",
-        "orderItems": res_data.orderItems or [],
-        "totalAmount": res_data.totalAmount or 0,
-        "depositAmount": res_data.depositAmount or 50000,
+        "orderItems": order_items,
+        "promoCode": promo_code,
+        "discountAmount": discount_amount,
+        "totalAmount": total_amount,
+        "depositAmount": deposit_amount,
         "qrCode": qr_code,
         "createdAt": time.strftime("%Y-%m-%d %H:%M")
     }

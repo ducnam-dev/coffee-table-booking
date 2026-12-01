@@ -1,5 +1,5 @@
 import { axiosClient, isOfflineError } from '../config/axiosClient';
-import { Promotion } from '../types';
+import { Promotion, AppliedPromotion } from '../types';
 
 let MOCK_PROMOTIONS: Promotion[] = [
   {
@@ -37,7 +37,56 @@ let MOCK_PROMOTIONS: Promotion[] = [
   },
 ];
 
+const todayStr = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+const vnd = (n: number) => `${n.toLocaleString('vi-VN')}đ`;
+
+/** Tính khuyến mãi cục bộ (dùng khi offline). Ném Error kèm lý do nếu không áp được. */
+export const evaluatePromotionLocally = (promo: Promotion | undefined, code: string, orderValue: number): AppliedPromotion => {
+  const clean = code.trim().toUpperCase();
+  if (!promo) throw new Error(`Mã ${clean} không tồn tại`);
+  if (!promo.isActive) throw new Error(`Mã ${clean} đang tạm ngưng áp dụng`);
+  if (promo.validUntil && promo.validUntil < todayStr()) throw new Error(`Mã ${clean} đã hết hạn (${promo.validUntil})`);
+  const min = promo.minOrderValue || 0;
+  if (orderValue < min) {
+    throw new Error(`Mã ${clean} chỉ áp dụng cho món đặt trước từ ${vnd(min)} (hiện tại ${vnd(orderValue)})`);
+  }
+  let discount = Math.round((orderValue * (promo.discountPercent || 0)) / 100);
+  if (promo.maxDiscount) discount = Math.min(discount, promo.maxDiscount);
+  discount = Math.max(0, Math.min(discount, orderValue));
+  return {
+    code: promo.code,
+    title: promo.title,
+    discountPercent: promo.discountPercent,
+    maxDiscount: promo.maxDiscount,
+    minOrderValue: min,
+    discountAmount: discount,
+  };
+};
+
 export class PromotionModel {
+  /**
+   * Kiểm tra mã khuyến mãi với giá trị món đặt trước.
+   * Ném Error có message tiếng Việt nếu mã không hợp lệ.
+   */
+  static async validateCode(code: string, orderValue: number): Promise<AppliedPromotion> {
+    const clean = code.trim().toUpperCase();
+    if (!clean) throw new Error('Vui lòng nhập mã khuyến mãi');
+    try {
+      const res = await axiosClient.post('/promotions/validate', { code: clean, orderValue });
+      return res.data;
+    } catch (err: any) {
+      if (!isOfflineError(err)) {
+        const detail = err?.response?.data?.detail;
+        throw new Error(typeof detail === 'string' ? detail : 'Không thể áp dụng mã khuyến mãi');
+      }
+      const promo = MOCK_PROMOTIONS.find((p) => p.code.toUpperCase() === clean);
+      return evaluatePromotionLocally(promo, clean, orderValue);
+    }
+  }
+
   static async getAllPromotions(): Promise<Promotion[]> {
     try {
       const res = await axiosClient.get('/promotions');
