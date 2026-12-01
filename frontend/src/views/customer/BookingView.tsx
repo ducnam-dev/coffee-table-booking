@@ -461,6 +461,7 @@ export const BookingView: React.FC<BookingViewProps> = ({ route, navigation }) =
         <AnimatedScaleButton
           onPress={() =>
             presenter.submitReservation({
+              userId: user?.id,
               customerName,
               phone,
               email: user?.email,

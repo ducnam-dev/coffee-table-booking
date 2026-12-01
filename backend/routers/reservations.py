@@ -45,9 +45,20 @@ def get_reservations_by_user(user_id: int, authorization: Optional[str] = Header
     return [r for r in reservations if r.get("userId") == user_id]
 
 @router.post("", response_model=Reservation)
-def create_reservation(res_data: ReservationCreate):
+def create_reservation(
+    res_data: ReservationCreate,
+    authorization: Optional[str] = Header(None)
+):
     reservations = db.data.get("reservations", [])
     tables = db.data.get("tables", [])
+
+    resolved_user_id = res_data.userId
+    if not resolved_user_id and authorization:
+        try:
+            current_user = get_current_user(authorization)
+            resolved_user_id = current_user.get("id")
+        except Exception:
+            pass
 
     new_id = int(time.time() * 1000)
     customer_phone = res_data.phone or res_data.customerPhone or ""
@@ -56,13 +67,12 @@ def create_reservation(res_data: ReservationCreate):
     note = res_data.specialRequests or res_data.note or ""
     table_id = res_data.tableId or (res_data.coffeeTable.get("id") if res_data.coffeeTable else None)
 
-    # Update table status to RESERVED if table selected
+    # Find selected table (keep table AVAILABLE while PENDING until Manager approves)
     matched_table = None
     if table_id:
         for t in tables:
             if t["id"] == table_id:
                 matched_table = t
-                t["status"] = "RESERVED"
                 break
 
     table_num = res_data.tableNumber or (matched_table.get("tableNumber") if matched_table else (f"B0{table_id}" if table_id else "B01"))
@@ -77,7 +87,7 @@ def create_reservation(res_data: ReservationCreate):
         "phone": customer_phone,
         "customerEmail": customer_email,
         "email": customer_email,
-        "userId": res_data.userId or 2,
+        "userId": resolved_user_id or 2,
         "tableId": table_id or 1,
         "tableNumber": table_num,
         "coffeeTable": matched_table or {"id": table_id, "name": f"Bàn {table_num}"},
@@ -118,9 +128,8 @@ def update_reservation_status(
             if authorization:
                 try:
                     user = get_current_user(authorization)
-                    if user.get("role") != "ROLE_MANAGER":
+                    if user.get("role") not in ("ROLE_MANAGER", "ROLE_ADMIN"):
                         res_user_id = r.get("userId")
-                        # If reservation has a userId and it doesn't match current user, check phone/email
                         if res_user_id is not None and res_user_id != user.get("id"):
                             user_phone = user.get("phone", "")
                             res_phone = r.get("phone") or r.get("customerPhone") or ""
@@ -130,23 +139,47 @@ def update_reservation_status(
                             email_matches = user_email and res_email and user_email == res_email
                             if not (phone_matches or email_matches):
                                 raise HTTPException(status_code=403, detail="Không có quyền cập nhật đơn đặt bàn này")
-                except HTTPException:
-                    raise
+                except HTTPException as exc:
+                    if exc.status_code == 403:
+                        raise
                 except Exception:
                     pass
             r["status"] = target_status
 
-            # If confirmed or cancelled, reflect on table
+            # Reflect reservation status on corresponding table
             table_id = r.get("tableId") or (r.get("coffeeTable", {}).get("id") if isinstance(r.get("coffeeTable"), dict) else None)
+            if not table_id and r.get("tableNumber"):
+                raw_num = str(r.get("tableNumber")).strip().upper()
+                for t in tables:
+                    if str(t.get("tableNumber", "")).upper() == raw_num or str(t.get("name", "")).upper() == raw_num:
+                        table_id = t["id"]
+                        break
+            if not table_id:
+                table_id = 1
+                r["tableId"] = 1
+                r["tableNumber"] = r.get("tableNumber") or "B01"
+
             if table_id:
                 for t in tables:
                     if t["id"] == table_id:
                         if target_status == "CANCELLED":
-                            t["status"] = "AVAILABLE"
-                        elif target_status in ("CONFIRMED", "OCCUPIED"):
-                            t["status"] = "OCCUPIED"
-                        elif target_status == "PENDING":
+                            has_other_confirmed = any(
+                                other["id"] != res_id
+                                and other.get("status") == "CONFIRMED"
+                                and (
+                                    other.get("tableId") == table_id
+                                    or (isinstance(other.get("coffeeTable"), dict) and other["coffeeTable"].get("id") == table_id)
+                                )
+                                for other in reservations
+                            )
+                            if not has_other_confirmed:
+                                t["status"] = "AVAILABLE"
+                        elif target_status == "CONFIRMED":
                             t["status"] = "RESERVED"
+                        elif target_status == "OCCUPIED":
+                            t["status"] = "OCCUPIED"
+                        if isinstance(r.get("coffeeTable"), dict):
+                            r["coffeeTable"] = dict(t)
                         break
 
             db.save()

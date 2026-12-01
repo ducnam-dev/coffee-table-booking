@@ -53,7 +53,7 @@ def get_tables_by_status(status_val: str):
     return [_enrich_table(t) for t in tables if t.get("status", "").upper() == status_val.upper()]
 
 @router.post("", response_model=CoffeeTable)
-def create_table(table_data: CoffeeTableCreate, current_user: dict = Depends(require_role("ROLE_MANAGER"))):
+def create_table(table_data: CoffeeTableCreate, current_user: dict = Depends(require_role("ROLE_MANAGER", "ROLE_ADMIN"))):
     tables = db.data.get("tables", [])
     new_id = int(time.time() * 1000)
     new_table = {
@@ -65,7 +65,7 @@ def create_table(table_data: CoffeeTableCreate, current_user: dict = Depends(req
         "isNearWindow": table_data.isNearWindow,
         "isOutdoor": table_data.isOutdoor,
         "hasSocket": table_data.hasSocket,
-        "tableNumber": table_data.tableNumber or f"B{len(tables)+1:02d}",
+        "tableNumber": table_data.tableNumber or table_data.name or f"B{len(tables)+1:02d}",
         "capacity": table_data.capacity or table_data.seats,
         "area": table_data.area or "INDOOR",
         "description": table_data.description or f"{table_data.name} - Không gian mới",
@@ -81,7 +81,7 @@ def update_table_status(
     table_id: int,
     status: Optional[str] = Query(None),
     body: Optional[StatusUpdateRequest] = None,
-    current_user: dict = Depends(require_role("ROLE_MANAGER"))
+    current_user: dict = Depends(require_role("ROLE_MANAGER", "ROLE_ADMIN"))
 ):
     target_status = (body.status if body and body.status else status)
     if not target_status:
@@ -96,7 +96,7 @@ def update_table_status(
     raise HTTPException(status_code=404, detail="Table not found")
 
 @router.delete("/{table_id}")
-def delete_table(table_id: int, current_user: dict = Depends(require_role("ROLE_MANAGER"))):
+def delete_table(table_id: int, current_user: dict = Depends(require_role("ROLE_MANAGER", "ROLE_ADMIN"))):
     tables = db.data.get("tables", [])
     initial_len = len(tables)
     db.data["tables"] = [t for t in tables if t["id"] != table_id]

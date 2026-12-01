@@ -38,60 +38,110 @@ let MOCK_RESERVATIONS: Reservation[] = [
   },
 ];
 
+function mapReservation(r: any, fallback?: Partial<Reservation>): Reservation {
+  const tableId = r.tableId || r.coffeeTable?.id || fallback?.tableId || 1;
+  let rawTableNum =
+    r.tableNumber ||
+    r.coffeeTable?.tableNumber ||
+    r.coffeeTable?.name ||
+    fallback?.tableNumber ||
+    `B0${tableId}`;
+  if (typeof rawTableNum === 'string') {
+    rawTableNum = rawTableNum.replace(/^Bàn\s+/i, '').trim();
+  }
+
+  const rawTime = r.reservationTime || fallback?.reservationTime || '';
+  const hasIsoT = typeof rawTime === 'string' && rawTime.includes('T');
+  const reservationDate =
+    r.reservationDate ||
+    fallback?.reservationDate ||
+    (hasIsoT ? rawTime.split('T')[0] : 'Hôm nay');
+  const reservationTime =
+    !hasIsoT && rawTime
+      ? rawTime
+      : hasIsoT
+      ? rawTime.split('T')[1]?.slice(0, 5) || '09:00'
+      : r.timeDisplay || '09:00';
+
+  const rawItems = Array.isArray(r.orderItems)
+    ? r.orderItems
+    : fallback?.orderItems || [];
+  const orderItems = rawItems.map((item: any) =>
+    item.menuItem
+      ? {
+          menuItemId: item.menuItem.id,
+          name: item.menuItem.name,
+          price: item.menuItem.price,
+          quantity: item.quantity || 1,
+        }
+      : {
+          menuItemId: item.menuItemId || item.id || 1,
+          name: item.name || 'Món đặt trước',
+          price: item.price || 0,
+          quantity: item.quantity || 1,
+        }
+  );
+
+  return {
+    id: r.id || Date.now(),
+    userId: r.userId ?? fallback?.userId,
+    customerName: r.customerName || fallback?.customerName || 'Khách đặt',
+    phone: r.phone || r.customerPhone || fallback?.phone || '',
+    email: r.email || r.customerEmail || fallback?.email || '',
+    tableId,
+    tableNumber: rawTableNum || `B0${tableId}`,
+    reservationDate,
+    reservationTime,
+    guestCount: r.guestCount ?? r.guestNumber ?? fallback?.guestCount ?? 2,
+    orderItems,
+    totalAmount: r.totalAmount ?? fallback?.totalAmount ?? 0,
+    depositAmount: r.depositAmount ?? fallback?.depositAmount ?? 50000,
+    status: r.status || 'PENDING',
+    specialRequests: r.specialRequests || r.note || fallback?.specialRequests || '',
+    qrCode: r.qrCode || `PAM-RES-${String(r.id || Date.now()).slice(-4)}`,
+    createdAt: r.createdAt || 'Vừa xong',
+  };
+}
+
 export class ReservationModel {
   static async getAllReservations(userId?: number): Promise<Reservation[]> {
     try {
       const url = userId ? `/reservations?user_id=${userId}` : '/reservations';
       const res = await axiosClient.get(url);
-      if (Array.isArray(res.data) && res.data.length > 0) {
-        return res.data.map((r: any) => ({
-          id: r.id,
-          customerName: r.customerName || 'Khách đặt',
-          phone: r.customerPhone || r.phone || '0901234567',
-          email: r.customerEmail || r.email || '',
-          tableId: r.coffeeTable?.id || r.tableId || 1,
-          tableNumber: r.tableNumber || r.coffeeTable?.name || `B0${r.coffeeTable?.id || r.tableId || 1}`,
-          reservationDate: r.reservationTime ? r.reservationTime.split('T')[0] : r.reservationDate || '2026-11-14',
-          reservationTime: r.timeDisplay || (r.reservationTime ? r.reservationTime.split('T')[1]?.slice(0, 5) : '19:00'),
-          guestCount: r.guestNumber || r.guestCount || 2,
-          orderItems: r.orderItems || [],
-          totalAmount: r.totalAmount || 50000,
-          depositAmount: r.depositAmount || 0,
-          status: r.status || 'PENDING',
-          specialRequests: r.note || r.specialRequests || '',
-          qrCode: `PAM-RES-${r.id}`,
-          createdAt: r.createdAt || 'Vừa xong',
-        }));
+      if (Array.isArray(res.data)) {
+        const mapped = res.data.map((r: any) => mapReservation(r));
+        if (!userId && mapped.length > 0) {
+          MOCK_RESERVATIONS = mapped;
+        }
+        return mapped;
       }
-      return res.data;
-    } catch {
       return MOCK_RESERVATIONS;
+    } catch {
+      return userId
+        ? MOCK_RESERVATIONS.filter((r) => !r.userId || r.userId === userId)
+        : MOCK_RESERVATIONS;
     }
   }
 
   static async createReservation(data: Partial<Reservation>): Promise<Reservation> {
     try {
       const res = await axiosClient.post('/reservations', data);
-      return res.data;
-    } catch {
-      const newRes: Reservation = {
-        id: Date.now(),
-        customerName: data.customerName || 'Khách đặt',
-        phone: data.phone || '0900000000',
-        email: data.email || '',
-        tableId: data.tableId || 1,
-        tableNumber: data.tableNumber || 'B01',
-        reservationDate: data.reservationDate || new Date().toISOString().split('T')[0],
-        reservationTime: data.reservationTime || '10:00',
-        guestCount: data.guestCount || 2,
-        orderItems: data.orderItems || [],
-        totalAmount: data.totalAmount || 50000,
-        depositAmount: data.depositAmount || 50000,
-        status: 'PENDING',
-        specialRequests: data.specialRequests || '',
-        qrCode: `PAM-RES-${Date.now().toString().slice(-4)}`,
-        createdAt: new Date().toLocaleString(),
-      };
+      const created = mapReservation(res.data, data);
+      MOCK_RESERVATIONS = [created, ...MOCK_RESERVATIONS];
+      return created;
+    } catch (err: any) {
+      if (err?.response) {
+        throw err;
+      }
+      const newRes = mapReservation(
+        {
+          ...data,
+          id: Date.now(),
+          status: 'PENDING',
+          createdAt: new Date().toLocaleString(),
+        },
+        data
+      );
       MOCK_RESERVATIONS = [newRes, ...MOCK_RESERVATIONS];
       return newRes;
     }
@@ -100,11 +150,24 @@ export class ReservationModel {
   static async updateStatus(reservationId: number, status: ReservationStatus): Promise<Reservation> {
     try {
       const res = await axiosClient.put(`/reservations/${reservationId}/status`, { status });
-      return res.data;
-    } catch {
-      const found = MOCK_RESERVATIONS.find((r) => r.id === reservationId);
-      if (found) found.status = status;
-      return found || ({ id: reservationId, status } as Reservation);
+      const updated = mapReservation(res.data, { id: reservationId, status });
+      MOCK_RESERVATIONS = MOCK_RESERVATIONS.map((r) =>
+        r.id === reservationId ? { ...r, status } : r
+      );
+      return updated;
+    } catch (err: any) {
+      if (err?.response) {
+        throw err;
+      }
+      let updatedItem: Reservation | undefined;
+      MOCK_RESERVATIONS = MOCK_RESERVATIONS.map((r) => {
+        if (r.id === reservationId) {
+          updatedItem = { ...r, status };
+          return updatedItem;
+        }
+        return r;
+      });
+      return updatedItem || ({ id: reservationId, status } as Reservation);
     }
   }
 }

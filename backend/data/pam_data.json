@@ -308,13 +308,24 @@
       "customerPhone": "",
       "customerEmail": "",
       "userId": 2,
-      "coffeeTable": {},
+      "coffeeTable": {
+        "id": 1,
+        "name": "Bàn 01 (Cửa sổ)",
+        "seats": 2,
+        "type": "Cặp đôi",
+        "status": "RESERVED",
+        "isNearWindow": true,
+        "isOutdoor": false,
+        "hasSocket": true
+      },
       "reservationTime": "09:00",
       "timeDisplay": "Hôm nay",
       "guestNumber": 2,
       "note": "",
       "status": "PENDING",
-      "orderItems": []
+      "orderItems": [],
+      "tableId": 1,
+      "tableNumber": "B01"
     },
     {
       "id": 1794594177374,

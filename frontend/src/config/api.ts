@@ -1,11 +1,30 @@
-import { Platform, NativeModules } from 'react-native';
+import { Platform, NativeModules, TurboModuleRegistry } from 'react-native';
+
+const getScriptURL = (): string | undefined => {
+  try {
+    const turboSourceCode = TurboModuleRegistry.get<{
+      getConstants?: () => { scriptURL?: string };
+    }>('SourceCode');
+    const turboUrl = turboSourceCode?.getConstants?.()?.scriptURL;
+    if (turboUrl) return turboUrl;
+  } catch {
+    // Ignore if TurboModule is unavailable
+  }
+
+  return (
+    NativeModules.SourceCode?.getConstants?.()?.scriptURL ||
+    NativeModules.SourceCode?.scriptURL
+  );
+};
 
 const getDevHost = (): string => {
   if (Platform.OS === 'web') {
-    return 'localhost';
+    return typeof window !== 'undefined' && window.location?.hostname
+      ? window.location.hostname
+      : 'localhost';
   }
-  // Tự động lấy IP máy tính từ URL gói JS của Expo (hoạt động ở mọi mạng Wi-Fi)
-  const scriptURL = NativeModules.SourceCode?.scriptURL;
+  // Tự động lấy IP máy tính từ URL gói JS của Expo (tương thích cả New Architecture / TurboModule)
+  const scriptURL = getScriptURL();
   if (scriptURL) {
     const match = scriptURL.match(/^https?:\/\/([^:/]+)/);
     if (match && match[1]) {
@@ -13,7 +32,7 @@ const getDevHost = (): string => {
     }
   }
   // Dự phòng theo IP Wi-Fi hiện tại của máy tính
-  return '192.168.88.179';
+  return '192.168.88.184';
 };
 
 export const API_CONFIG = {

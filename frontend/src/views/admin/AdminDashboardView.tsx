@@ -41,6 +41,7 @@ export const AdminDashboardView: React.FC<{ navigation: any }> = ({ navigation }
   const [data, setData] = useState<AdminDashboardData | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [processingId, setProcessingId] = useState<number | null>(null);
 
   const viewCallbacks: AdminDashboardViewInterface = {
     showLoading: (l) => { if (!refreshing) setLoading(l); },
@@ -103,13 +104,6 @@ export const AdminDashboardView: React.FC<{ navigation: any }> = ({ navigation }
           <Text style={styles.headerTitle}>Pam Coffee & Tea</Text>
         </View>
         <View style={styles.headerActions}>
-          <TouchableOpacity
-            style={styles.switchBtn}
-            onPress={() => navigation.navigate('CustomerTabs')}
-          >
-            <Ionicons name="swap-horizontal" size={15} color={colors.textPrimary} />
-            <Text style={styles.switchBtnText}>Giao diện Khách</Text>
-          </TouchableOpacity>
           <TouchableOpacity style={styles.logoutBtn} onPress={handleLogout}>
             <Ionicons name="log-out-outline" size={20} color={colors.danger} />
           </TouchableOpacity>
@@ -149,7 +143,7 @@ export const AdminDashboardView: React.FC<{ navigation: any }> = ({ navigation }
             {/* 1. Đơn chờ duyệt (Amber card) */}
             <TouchableOpacity
               style={[styles.metricCard, styles.metricCardAmber]}
-              onPress={() => navigation.navigate('AdminTables')}
+              onPress={() => navigation.navigate('AdminBookings', { initialFilter: 'PENDING' })}
               activeOpacity={0.85}
             >
               <View style={styles.metricCardHeader}>
@@ -253,7 +247,7 @@ export const AdminDashboardView: React.FC<{ navigation: any }> = ({ navigation }
         <FadeInView delay={160} style={styles.section}>
           <View style={styles.sectionHeader}>
             <Text style={styles.sectionTitle}>Đơn Đặt Bàn Mới Nhất</Text>
-            <TouchableOpacity onPress={() => navigation.navigate('AdminTables')}>
+            <TouchableOpacity onPress={() => navigation.navigate('AdminBookings')}>
               <Text style={styles.seeAllText}>Xem tất cả</Text>
             </TouchableOpacity>
           </View>
@@ -309,25 +303,53 @@ export const AdminDashboardView: React.FC<{ navigation: any }> = ({ navigation }
 
                   {isPending && (
                     <View style={styles.resActions}>
-                      <TouchableOpacity
-                        style={styles.approveBtn}
-                        onPress={async () => {
-                          await presenter.approveReservation(res.id);
-                          refreshData();
-                        }}
-                      >
-                        <Ionicons name="checkmark" size={15} color={colors.textInverse} />
-                        <Text style={styles.approveBtnText}>Duyệt Ngay</Text>
-                      </TouchableOpacity>
-                      <TouchableOpacity
-                        style={styles.rejectBtn}
-                        onPress={async () => {
-                          await presenter.rejectReservation(res.id);
-                          refreshData();
-                        }}
-                      >
-                        <Text style={styles.rejectBtnText}>Từ Chối</Text>
-                      </TouchableOpacity>
+                      {processingId === res.id ? (
+                        <ActivityIndicator style={{ flex: 1 }} color={colors.primaryDark} />
+                      ) : (
+                        <>
+                          <TouchableOpacity
+                            style={styles.approveBtn}
+                            onPress={async () => {
+                              setProcessingId(res.id);
+                              try {
+                                await presenter.approveReservation(res.id);
+                                Alert.alert('Thành công', `Đã phê duyệt đơn của ${res.customerName || 'khách hàng'}!`);
+                              } catch {
+                                Alert.alert('Lỗi', 'Không thể phê duyệt đơn lúc này.');
+                              } finally {
+                                setProcessingId(null);
+                              }
+                            }}
+                          >
+                            <Ionicons name="checkmark" size={15} color={colors.textInverse} />
+                            <Text style={styles.approveBtnText}>Duyệt Ngay</Text>
+                          </TouchableOpacity>
+                          <TouchableOpacity
+                            style={styles.rejectBtn}
+                            onPress={() =>
+                              Alert.alert('Từ chối đơn', `Từ chối đơn đặt bàn của ${res.customerName || 'khách hàng'}?`, [
+                                { text: 'Hủy', style: 'cancel' },
+                                {
+                                  text: 'Từ Chối',
+                                  style: 'destructive',
+                                  onPress: async () => {
+                                    setProcessingId(res.id);
+                                    try {
+                                      await presenter.rejectReservation(res.id);
+                                    } catch {
+                                      Alert.alert('Lỗi', 'Không thể từ chối đơn lúc này.');
+                                    } finally {
+                                      setProcessingId(null);
+                                    }
+                                  },
+                                },
+                              ])
+                            }
+                          >
+                            <Text style={styles.rejectBtnText}>Từ Chối</Text>
+                          </TouchableOpacity>
+                        </>
+                      )}
                     </View>
                   )}
                 </View>

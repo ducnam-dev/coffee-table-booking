@@ -66,5 +66,15 @@ def signup(signup_data: SignupRequest):
     }
     users.append(new_user)
     db.save()
-    return {"message": "User registered successfully!"}
+    token = f"jwt-token-{new_id}-{int(time.time())}"
+    return {
+        "message": "User registered successfully!",
+        "token": token,
+        "id": new_id,
+        "username": new_user["username"],
+        "email": new_user["email"],
+        "fullName": new_user["fullName"],
+        "phone": new_user["phone"],
+        "role": new_user["role"],
+    }
 

@@ -19,6 +19,8 @@ import { AnimatedScaleButton } from '../../components/AnimatedScaleButton';
 import { FadeInView } from '../../components/FadeInView';
 import { TableModel } from '../../models/TableModel';
 import { ReservationModel } from '../../models/ReservationModel';
+import { useAppDispatch } from '../../store';
+import { setTables as setTablesInStore } from '../../store/slices/tablesSlice';
 import { CoffeeTable, TableStatus, TableArea, Reservation, ReservationStatus } from '../../types';
 
 const STATUS_CONFIG: Record<string, { label: string; color: string; bg: string; icon: string }> = {
@@ -42,8 +44,14 @@ const RES_STATUS_CONFIG: Record<string, { label: string; color: string; bg: stri
 
 type TabType = 'tables' | 'bookings';
 
-export const AdminTablesView: React.FC<{ navigation: any }> = ({ navigation }) => {
-  const [activeTab, setActiveTab] = useState<TabType>('tables');
+export const AdminTablesView: React.FC<{ navigation: any; route?: any }> = ({
+  navigation,
+  route,
+}) => {
+  const dispatch = useAppDispatch();
+  const [activeTab, setActiveTab] = useState<TabType>(
+    route?.params?.initialTab || 'tables'
+  );
 
   // Tables state
   const [tables, setTables] = useState<CoffeeTable[]>([]);
@@ -72,6 +80,7 @@ export const AdminTablesView: React.FC<{ navigation: any }> = ({ navigation }) =
     else setLoadingTables(true);
     const data = await TableModel.getAllTables();
     setTables(data);
+    dispatch(setTablesInStore(data));
     if (refresh) setRefreshingTables(false);
     else setLoadingTables(false);
   };
@@ -97,7 +106,11 @@ export const AdminTablesView: React.FC<{ navigation: any }> = ({ navigation }) =
     setUpdatingId(table.id);
     try {
       await TableModel.updateTableStatus(table.id, nextStatus);
-      setTables(prev => prev.map(t => t.id === table.id ? { ...t, status: nextStatus } : t));
+      setTables((prev) => {
+        const next = prev.map((t) => (t.id === table.id ? { ...t, status: nextStatus } : t));
+        dispatch(setTablesInStore(next));
+        return next;
+      });
     } catch {
       Alert.alert('Lỗi', 'Không thể cập nhật trạng thái bàn.');
     } finally {
@@ -108,14 +121,35 @@ export const AdminTablesView: React.FC<{ navigation: any }> = ({ navigation }) =
   const handleUpdateResStatus = async (id: number, status: ReservationStatus) => {
     setApprovingId(id);
     try {
-      await ReservationModel.updateStatus(id, status);
-      setReservations(prev => prev.map(r => r.id === id ? { ...r, status } : r));
+      const updated = await ReservationModel.updateStatus(id, status);
+      setReservations((prev) => prev.map((r) => (r.id === id ? { ...r, status } : r)));
+
+      // Cập nhật ngay trạng thái bàn trên UI: Duyệt (CONFIRMED) -> Đã đặt (RESERVED)
       if (status === 'CONFIRMED') {
-        // Reload tables too so status updates
-        loadTables();
+        const targetTableId = updated.tableId;
+        setTables((prev) => {
+          const next = prev.map((t) =>
+            t.id === targetTableId ? { ...t, status: 'RESERVED' as TableStatus } : t
+          );
+          dispatch(setTablesInStore(next));
+          return next;
+        });
       }
-    } catch {
-      Alert.alert('Lỗi', 'Không thể cập nhật đơn đặt bàn.');
+
+      await loadTables(true);
+      Alert.alert(
+        'Thành công',
+        status === 'CONFIRMED'
+          ? `Đã phê duyệt đơn! Bàn ${updated.tableNumber || ''} đã chuyển sang trạng thái Đã đặt.`
+          : 'Đã cập nhật trạng thái đơn đặt bàn!'
+      );
+    } catch (err: any) {
+      if (err?.response?.status === 404) {
+        await loadReservations(true);
+        Alert.alert('Thông báo', 'Đơn mẫu cũ không còn tồn tại, đã làm mới danh sách thực tế.');
+      } else {
+        Alert.alert('Lỗi', 'Không thể cập nhật đơn đặt bàn. Vui lòng thử lại!');
+      }
     } finally {
       setApprovingId(null);
     }
@@ -128,7 +162,7 @@ export const AdminTablesView: React.FC<{ navigation: any }> = ({ navigation }) =
     }
     setSaving(true);
     try {
-      await TableModel.createTable({
+      const created = await TableModel.createTable({
         tableNumber: tableNumber.trim(),
         capacity: parseInt(capacity, 10) || 4,
         area,
@@ -136,13 +170,19 @@ export const AdminTablesView: React.FC<{ navigation: any }> = ({ navigation }) =
         hasPowerOutlet: hasSocket,
         isWindowView: isWindow,
       });
+      setTables((prev) => {
+        const exists = prev.some((t) => t.id === created.id);
+        const next = exists ? prev : [...prev, created];
+        dispatch(setTablesInStore(next));
+        return next;
+      });
       setModalVisible(false);
       setTableNumber('');
       setCapacity('4');
-      await loadTables();
-      Alert.alert('✅ Thành công', 'Đã thêm bàn mới!');
+      await loadTables(true);
+      Alert.alert('Thành công', `Đã thêm ${created.tableNumber} vào danh sách!`);
     } catch {
-      Alert.alert('Lỗi', 'Không thể thêm bàn lúc này.');
+      Alert.alert('Lỗi', 'Không thể thêm bàn lúc này. Vui lòng kiểm tra kết nối!');
     } finally {
       setSaving(false);
     }

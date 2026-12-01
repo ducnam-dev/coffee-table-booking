@@ -1,7 +1,7 @@
 import { axiosClient } from '../config/axiosClient';
-import { CoffeeTable, TableStatus } from '../types';
+import { CoffeeTable, TableStatus, TableArea } from '../types';
 
-const MOCK_TABLES: CoffeeTable[] = [
+let MOCK_TABLES: CoffeeTable[] = [
   { id: 1, tableNumber: 'B01', capacity: 2, area: 'INDOOR', status: 'AVAILABLE', description: 'Gần quầy pha chế, có ổ cắm điện', hasPowerOutlet: true },
   { id: 2, tableNumber: 'B02', capacity: 4, area: 'INDOOR', status: 'OCCUPIED', description: 'Bàn gỗ sồi, không gian ấm cúng', hasPowerOutlet: true },
   { id: 3, tableNumber: 'B03', capacity: 6, area: 'INDOOR', status: 'AVAILABLE', description: 'Bàn nhóm họp, ánh sáng vàng', hasPowerOutlet: true },
@@ -12,23 +12,48 @@ const MOCK_TABLES: CoffeeTable[] = [
   { id: 8, tableNumber: 'B08', capacity: 2, area: 'OUTDOOR', status: 'AVAILABLE', description: 'Góc sân yên tĩnh đọc sách' },
 ];
 
+function mapTable(t: any): CoffeeTable {
+  const validAreas: TableArea[] = ['INDOOR', 'OUTDOOR', 'BALCONY', 'VIP'];
+  let resolvedArea: TableArea = 'INDOOR';
+  if (t.area && validAreas.includes(t.area)) {
+    resolvedArea = t.area;
+  } else {
+    const rawType = String(t.type || '').toLowerCase();
+    if (rawType.includes('sân vườn') || t.isOutdoor) resolvedArea = 'OUTDOOR';
+    else if (rawType.includes('vip')) resolvedArea = 'VIP';
+    else if (rawType.includes('gác') || rawType.includes('ban công') || rawType.includes('cửa sổ')) resolvedArea = 'BALCONY';
+  }
+
+  return {
+    id: t.id,
+    tableNumber: t.name || t.tableNumber || `B0${t.id}`,
+    name: t.name || t.tableNumber,
+    capacity: t.capacity ?? t.seats ?? 4,
+    seats: t.seats ?? t.capacity ?? 4,
+    area: resolvedArea,
+    type: t.type,
+    status: t.status || 'AVAILABLE',
+    description: t.description || (t.isNearWindow ? 'Gần cửa sổ' : t.isOutdoor ? 'Sân vườn' : 'Phòng lạnh'),
+    hasPowerOutlet: t.hasPowerOutlet ?? t.hasSocket ?? true,
+    hasSocket: t.hasSocket ?? t.hasPowerOutlet ?? true,
+    isWindowView: t.isWindowView ?? t.isNearWindow ?? false,
+    isNearWindow: t.isNearWindow ?? t.isWindowView ?? false,
+    isOutdoor: t.isOutdoor ?? (resolvedArea === 'OUTDOOR'),
+  };
+}
+
 export class TableModel {
   static async getAllTables(): Promise<CoffeeTable[]> {
     try {
       const res = await axiosClient.get('/tables');
-      if (Array.isArray(res.data) && res.data.length > 0) {
-        return res.data.map((t: any) => ({
-          id: t.id,
-          tableNumber: t.name || t.tableNumber || `B0${t.id}`,
-          capacity: t.seats || t.capacity || 2,
-          area: (t.type === 'Sân vườn' ? 'OUTDOOR' : t.type === 'Gác lửng' ? 'BALCONY' : t.type === 'Phòng VIP' ? 'VIP' : 'INDOOR') as any,
-          status: t.status || 'AVAILABLE',
-          description: t.description || (t.isNearWindow ? 'Gần cửa sổ' : t.isOutdoor ? 'Sân vườn' : 'Phòng lạnh'),
-          hasPowerOutlet: t.hasSocket !== undefined ? t.hasSocket : true,
-          isWindowView: t.isNearWindow,
-        }));
+      if (Array.isArray(res.data)) {
+        const mapped = res.data.map(mapTable);
+        if (mapped.length > 0) {
+          MOCK_TABLES = mapped;
+        }
+        return mapped;
       }
-      return res.data;
+      return MOCK_TABLES;
     } catch {
       return MOCK_TABLES;
     }
@@ -37,43 +62,73 @@ export class TableModel {
   static async updateTableStatus(tableId: number, status: TableStatus): Promise<CoffeeTable> {
     try {
       const res = await axiosClient.put(`/tables/${tableId}/status`, { status });
-      return res.data;
-    } catch {
-      const t = MOCK_TABLES.find((item) => item.id === tableId);
-      if (t) t.status = status;
-      return t || { id: tableId, tableNumber: `B0${tableId}`, capacity: 4, area: 'INDOOR', status };
+      const updated = mapTable(res.data);
+      MOCK_TABLES = MOCK_TABLES.map((item) => (item.id === tableId ? updated : item));
+      return updated;
+    } catch (err: any) {
+      if (err?.response) {
+        throw err;
+      }
+      let updatedLocal: CoffeeTable | undefined;
+      MOCK_TABLES = MOCK_TABLES.map((item) => {
+        if (item.id === tableId) {
+          updatedLocal = { ...item, status };
+          return updatedLocal;
+        }
+        return item;
+      });
+      return updatedLocal || { id: tableId, tableNumber: `B0${tableId}`, capacity: 4, area: 'INDOOR', status };
     }
   }
 
   static async createTable(table: Partial<CoffeeTable>): Promise<CoffeeTable> {
+    const cleanName = (table.tableNumber || table.name || `Bàn ${Date.now().toString().slice(-2)}`).trim();
+    const seats = table.capacity || table.seats || 4;
+    const area: TableArea = table.area || 'INDOOR';
+    const typeLabel =
+      area === 'OUTDOOR'
+        ? 'Sân vườn'
+        : area === 'BALCONY'
+        ? 'Gác lửng'
+        : area === 'VIP'
+        ? 'Phòng VIP'
+        : 'Phòng lạnh';
+    const hasSocket = table.hasPowerOutlet !== undefined ? table.hasPowerOutlet : true;
+    const isWindow = table.isWindowView || false;
+
     try {
       const res = await axiosClient.post('/tables', {
-        name: table.tableNumber || `Bàn ${Date.now().toString().slice(-2)}`,
-        seats: table.capacity || 4,
-        type: table.area === 'OUTDOOR' ? 'Sân vườn' : table.area === 'BALCONY' ? 'Gác lửng' : table.area === 'VIP' ? 'Phòng lạnh VIP' : 'Phòng lạnh',
+        name: cleanName,
+        tableNumber: cleanName,
+        seats,
+        capacity: seats,
+        area,
+        type: typeLabel,
         status: table.status || 'AVAILABLE',
-        isNearWindow: table.isWindowView || false,
-        isOutdoor: table.area === 'OUTDOOR',
-        hasSocket: table.hasPowerOutlet !== undefined ? table.hasPowerOutlet : true,
+        isNearWindow: isWindow,
+        isWindowView: isWindow,
+        isOutdoor: area === 'OUTDOOR',
+        hasSocket,
+        hasPowerOutlet: hasSocket,
       });
-      return {
-        id: res.data.id,
-        tableNumber: res.data.name,
-        capacity: res.data.seats,
-        area: table.area || 'INDOOR',
-        status: res.data.status,
-        description: res.data.type,
-      };
-    } catch {
+      const created = mapTable(res.data);
+      MOCK_TABLES = [...MOCK_TABLES, created];
+      return created;
+    } catch (err: any) {
+      if (err?.response) {
+        throw err;
+      }
       const newT: CoffeeTable = {
         id: Date.now(),
-        tableNumber: table.tableNumber || 'B99',
-        capacity: table.capacity || 4,
-        area: table.area || 'INDOOR',
+        tableNumber: cleanName,
+        capacity: seats,
+        area,
         status: 'AVAILABLE',
-        description: table.description || '',
+        description: table.description || `${cleanName} - ${typeLabel}`,
+        hasPowerOutlet: hasSocket,
+        isWindowView: isWindow,
       };
-      MOCK_TABLES.push(newT);
+      MOCK_TABLES = [...MOCK_TABLES, newT];
       return newT;
     }
   }

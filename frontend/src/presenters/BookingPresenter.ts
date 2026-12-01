@@ -24,6 +24,7 @@ export class BookingPresenter {
   }
 
   async submitReservation(bookingData: {
+    userId?: number;
     customerName: string;
     phone: string;
     email?: string;
@@ -98,12 +99,13 @@ export class BookingPresenter {
     try {
       this.view.showLoading(true);
       const res = await ReservationModel.createReservation({
-        customerName: bookingData.customerName,
-        phone: bookingData.phone,
+        userId: bookingData.userId,
+        customerName: cleanName,
+        phone: cleanPhone,
         email: bookingData.email,
         tableId: bookingData.selectedTable.id,
         tableNumber: bookingData.selectedTable.tableNumber,
-        reservationDate: bookingData.reservationDate,
+        reservationDate: cleanDate,
         reservationTime: normalizedTime,
         guestCount: bookingData.guestCount,
         orderItems: bookingData.orderItems,
