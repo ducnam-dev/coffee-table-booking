@@ -1,7 +1,7 @@
 import time
 from typing import List, Optional
 from fastapi import APIRouter, HTTPException, Depends
-from schemas import Promotion, PromotionCreate
+from schemas import Promotion, PromotionCreate, PromotionValidateRequest, PromotionValidateResponse
 from database import db
 from middleware import require_role
 
@@ -15,6 +15,51 @@ def get_all_promotions():
 def get_active_promotions():
     promos = db.data.get("promotions", [])
     return [p for p in promos if p.get("isActive", True)]
+
+def evaluate_promotion(code: str, order_value: int) -> dict:
+    """Kiểm tra mã khuyến mãi và tính số tiền được giảm. Lỗi -> HTTPException 400/404."""
+    clean = (code or "").strip().upper()
+    if not clean:
+        raise HTTPException(status_code=400, detail="Vui lòng nhập mã khuyến mãi")
+
+    promo = next((p for p in db.data.get("promotions", []) if p.get("code", "").upper() == clean), None)
+    if not promo:
+        raise HTTPException(status_code=404, detail=f"Mã {clean} không tồn tại")
+    if not promo.get("isActive", True):
+        raise HTTPException(status_code=400, detail=f"Mã {clean} đang tạm ngưng áp dụng")
+
+    valid_until = promo.get("validUntil") or ""
+    if valid_until and valid_until < time.strftime("%Y-%m-%d"):
+        raise HTTPException(status_code=400, detail=f"Mã {clean} đã hết hạn ({valid_until})")
+
+    min_order = promo.get("minOrderValue") or 0
+    if order_value < min_order:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Mã {clean} chỉ áp dụng cho món đặt trước từ {min_order:,}đ (hiện tại {order_value:,}đ)".replace(",", "."),
+        )
+
+    discount = round(order_value * (promo.get("discountPercent") or 0) / 100)
+    max_discount = promo.get("maxDiscount")
+    if max_discount:
+        discount = min(discount, max_discount)
+    discount = max(0, min(discount, order_value))
+
+    return {
+        "code": promo["code"],
+        "title": promo.get("title", ""),
+        "discountPercent": promo.get("discountPercent") or 0,
+        "maxDiscount": max_discount,
+        "minOrderValue": min_order,
+        "discountAmount": discount,
+    }
+
+
+@router.post("/validate", response_model=PromotionValidateResponse)
+def validate_promotion(data: PromotionValidateRequest):
+    """Khách hàng kiểm tra mã trước khi đặt bàn."""
+    return evaluate_promotion(data.code, max(0, data.orderValue))
+
 
 @router.post("", response_model=Promotion)
 def create_promotion(data: PromotionCreate, current_user: dict = Depends(require_role("ROLE_MANAGER"))):

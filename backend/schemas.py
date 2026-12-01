@@ -89,6 +89,8 @@ class ReservationBase(BaseModel):
     specialRequests: Optional[str] = ""
     status: str = "PENDING"  # PENDING, CONFIRMED, CANCELLED
     orderItems: Optional[List[dict]] = []
+    promoCode: Optional[str] = None
+    discountAmount: Optional[int] = 0
     totalAmount: Optional[int] = 0
     depositAmount: Optional[int] = 50000
     qrCode: Optional[str] = None
@@ -151,6 +153,18 @@ class PromotionBase(BaseModel):
 
 class PromotionCreate(PromotionBase):
     pass
+
+class PromotionValidateRequest(BaseModel):
+    code: str
+    orderValue: int = 0
+
+class PromotionValidateResponse(BaseModel):
+    code: str
+    title: str
+    discountPercent: int
+    maxDiscount: Optional[int] = None
+    minOrderValue: Optional[int] = 0
+    discountAmount: int
 
 class Promotion(PromotionBase):
     id: int

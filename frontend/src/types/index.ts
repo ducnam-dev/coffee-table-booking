@@ -73,6 +73,8 @@ export interface Reservation {
   reservationTime: string; // HH:mm
   guestCount: number;
   orderItems: OrderItem[];
+  promoCode?: string | null;
+  discountAmount?: number;
   totalAmount: number;
   depositAmount: number;
   status: ReservationStatus;
@@ -105,3 +107,13 @@ export interface Promotion {
   isActive: boolean;
 }
 
+
+/** Kết quả kiểm tra mã khuyến mãi khi khách đặt bàn. */
+export interface AppliedPromotion {
+  code: string;
+  title: string;
+  discountPercent: number;
+  maxDiscount?: number | null;
+  minOrderValue?: number | null;
+  discountAmount: number;
+}
