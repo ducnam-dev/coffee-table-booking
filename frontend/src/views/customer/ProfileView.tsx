@@ -8,10 +8,9 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { colors, radius, spacing, typography, shadows } from '../../theme/designTokens';
+import { colors, radius, spacing, typography } from '../../theme/designTokens';
 import { useResponsive } from '../../theme/responsive';
 import { AnimatedScaleButton } from '../../components/AnimatedScaleButton';
-import { FadeInView } from '../../components/FadeInView';
 import { BentoCard } from '../../components/BentoCard';
 import { Badge } from '../../components/Badge';
 import { useAppDispatch, useAppSelector } from '../../store';
@@ -53,11 +52,12 @@ export const ProfileView: React.FC<ProfileViewProps> = ({ navigation }) => {
           paddingTop: Math.max(insets.top, 16) + spacing.xs,
           paddingBottom: 40,
         },
+        responsive.pageContainerStyle,
       ]}
       showsVerticalScrollIndicator={false}
     >
       {/* Profile Header Card */}
-      <FadeInView>
+      <View>
         <BentoCard variant="dark" padding="xl" style={styles.profileCard}>
           <View style={styles.avatarRow}>
             <View style={styles.avatarWrap}>
@@ -66,7 +66,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({ navigation }) => {
               </Text>
             </View>
             <View style={styles.nameCol}>
-              <Text style={styles.fullName}>{user?.fullName || 'Khách Hàng'}</Text>
+              <Text style={styles.fullName} accessibilityRole="header">{user?.fullName || 'Khách Hàng'}</Text>
               <Text style={styles.username}>@{user?.username || 'khachhang'}</Text>
               <Badge
                 label={user?.role === 'ROLE_MANAGER' || user?.role === 'ROLE_ADMIN' ? 'Quản Lý Quán' : 'Khách Thân Thiết'}
@@ -76,46 +76,53 @@ export const ProfileView: React.FC<ProfileViewProps> = ({ navigation }) => {
             </View>
           </View>
         </BentoCard>
-      </FadeInView>
+      </View>
 
       {/* Account Info Group */}
-      <FadeInView delay={100} style={styles.sectionWrap}>
-        <Text style={styles.sectionTitle}>Thông Tin Tài Khoản</Text>
+      <View style={styles.sectionWrap}>
+        <Text style={styles.sectionTitle} accessibilityRole="header">Thông Tin Tài Khoản</Text>
         <BentoCard variant="elevated" padding="md">
           <View style={styles.infoRow}>
-            <Ionicons name="mail-outline" size={18} color={colors.textSecondary} />
-            <Text style={styles.infoLabel}>Email:</Text>
-            <Text style={styles.infoValue} numberOfLines={1} ellipsizeMode="middle">
+            <View style={styles.infoLabelRow}>
+              <Ionicons name="mail-outline" size={18} color={colors.textSecondary} />
+              <Text style={styles.infoLabel}>Email:</Text>
+            </View>
+            <Text style={styles.infoValue}>
               {user?.email || 'customer@pamcoffee.vn'}
             </Text>
           </View>
           <View style={styles.divider} />
           <View style={styles.infoRow}>
-            <Ionicons name="call-outline" size={18} color={colors.textSecondary} />
-            <Text style={styles.infoLabel}>Điện thoại:</Text>
+            <View style={styles.infoLabelRow}>
+              <Ionicons name="call-outline" size={18} color={colors.textSecondary} />
+              <Text style={styles.infoLabel}>Điện thoại:</Text>
+            </View>
             <Text style={styles.infoValue}>{user?.phone || '0987 654 321'}</Text>
           </View>
           <View style={styles.divider} />
           <View style={styles.infoRow}>
-            <Ionicons name="ribbon-outline" size={18} color={colors.textSecondary} />
-            <Text style={styles.infoLabel}>Điểm tích lũy:</Text>
+            <View style={styles.infoLabelRow}>
+              <Ionicons name="ribbon-outline" size={18} color={colors.textSecondary} />
+              <Text style={styles.infoLabel}>Điểm tích lũy:</Text>
+            </View>
             <Text style={[styles.infoValue, { color: colors.primaryDark, fontWeight: '800' }]}>
               450 điểm
             </Text>
           </View>
         </BentoCard>
-      </FadeInView>
+      </View>
 
       {/* App Quick Links */}
-      <FadeInView delay={180} style={styles.sectionWrap}>
-        <Text style={styles.sectionTitle}>Quản Lý & Tiện Ích</Text>
+      <View style={styles.sectionWrap}>
+        <Text style={styles.sectionTitle} accessibilityRole="header">Quản Lý & Tiện Ích</Text>
         <BentoCard variant="elevated" padding="sm">
           <AnimatedScaleButton
             onPress={() => navigation.navigate('MyBookings')}
             style={styles.menuItem}
+            accessibilityLabel="Lịch sử đặt bàn của tôi"
           >
             <View style={styles.menuItemLeft}>
-              <Ionicons name="calendar-outline" size={20} color={colors.primary} />
+              <Ionicons name="calendar-outline" size={20} color={colors.primaryDark} />
               <Text style={styles.menuItemText}>Lịch sử đặt bàn của tôi</Text>
             </View>
             <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
@@ -126,9 +133,10 @@ export const ProfileView: React.FC<ProfileViewProps> = ({ navigation }) => {
           <AnimatedScaleButton
             onPress={() => navigation.navigate('Notifications')}
             style={styles.menuItem}
+            accessibilityLabel="Thông báo và khuyến mãi"
           >
             <View style={styles.menuItemLeft}>
-              <Ionicons name="notifications-outline" size={20} color={colors.primary} />
+              <Ionicons name="notifications-outline" size={20} color={colors.primaryDark} />
               <Text style={styles.menuItemText}>Thông báo & Khuyến mãi</Text>
             </View>
             <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
@@ -139,6 +147,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({ navigation }) => {
           <AnimatedScaleButton
             onPress={() => navigation.navigate('Favorites')}
             style={styles.menuItem}
+            accessibilityLabel="Sản phẩm yêu thích và gợi ý"
           >
             <View style={styles.menuItemLeft}>
               <Ionicons name="heart-outline" size={20} color={colors.danger} />
@@ -152,24 +161,29 @@ export const ProfileView: React.FC<ProfileViewProps> = ({ navigation }) => {
           <AnimatedScaleButton
             onPress={() => navigation.navigate('AICoffeeAssistant')}
             style={styles.menuItem}
+            accessibilityLabel="Trợ lý Pam AI tư vấn món"
           >
             <View style={styles.menuItemLeft}>
-              <Ionicons name="sparkles-outline" size={20} color={colors.primary} />
+              <Ionicons name="sparkles-outline" size={20} color={colors.primaryDark} />
               <Text style={styles.menuItemText}>Trợ lý Pam AI tư vấn món</Text>
             </View>
             <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
           </AnimatedScaleButton>
 
         </BentoCard>
-      </FadeInView>
+      </View>
 
       {/* Logout Button */}
-      <FadeInView delay={240}>
-        <AnimatedScaleButton onPress={handleLogout} style={styles.logoutBtn}>
+      <View>
+        <AnimatedScaleButton
+          onPress={handleLogout}
+          style={styles.logoutBtn}
+          accessibilityLabel="Đăng xuất tài khoản"
+        >
           <Ionicons name="log-out-outline" size={20} color={colors.danger} />
           <Text style={styles.logoutBtnText}>Đăng Xuất Tài Khoản</Text>
         </AnimatedScaleButton>
-      </FadeInView>
+      </View>
     </ScrollView>
   );
 };
@@ -228,19 +242,25 @@ const styles = StyleSheet.create({
   },
   infoRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
     alignItems: 'center',
     paddingVertical: spacing.sm,
+    gap: spacing.sm,
+  },
+  infoLabelRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: spacing.sm,
   },
   infoLabel: {
     ...typography.bodySmall,
     color: colors.textMuted,
-    width: 80,
   },
   infoValue: {
-    ...typography.body,
-    fontSize: 14,
-    flex: 1,
+    ...typography.bodySmall,
+    fontWeight: '600',
+    flexShrink: 1,
     textAlign: 'right',
   },
   divider: {
@@ -251,6 +271,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    minHeight: 48,
     paddingVertical: spacing.md,
     paddingHorizontal: spacing.sm,
   },
@@ -258,6 +279,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
+    flex: 1,
   },
   menuItemText: {
     ...typography.bodyLarge,
@@ -266,7 +288,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    height: 48,
+    minHeight: 48,
     borderRadius: radius.md,
     backgroundColor: colors.dangerSubtle,
     gap: spacing.xs,

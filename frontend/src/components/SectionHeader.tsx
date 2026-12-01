@@ -21,17 +21,21 @@ export const SectionHeader: React.FC<SectionHeaderProps> = ({
   return (
     <View style={[styles.container, style]}>
       <View style={styles.textCol}>
-        <Text style={styles.title} numberOfLines={1}>
+        <Text accessibilityRole="header" style={styles.title}>
           {title}
         </Text>
         {subtitle ? (
-          <Text style={styles.subtitle} numberOfLines={2}>
+          <Text style={styles.subtitle}>
             {subtitle}
           </Text>
         ) : null}
       </View>
       {actionText && onActionPress ? (
-        <AnimatedScaleButton onPress={onActionPress} style={styles.actionBtn}>
+        <AnimatedScaleButton
+          onPress={onActionPress}
+          accessibilityLabel={actionText}
+          style={styles.actionBtn}
+        >
           <Text style={styles.actionText}>{actionText}</Text>
         </AnimatedScaleButton>
       ) : null}

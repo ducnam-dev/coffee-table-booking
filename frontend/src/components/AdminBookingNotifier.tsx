@@ -87,7 +87,7 @@ export const AdminBookingNotifier: React.FC<Props> = ({ navigationRef }) => {
 
   const first = newBookings[0];
   const title =
-    newBookings.length > 1 ? `🔔 Có ${newBookings.length} đơn đặt bàn mới` : '🔔 Có đơn đặt bàn mới';
+    newBookings.length > 1 ? `Có ${newBookings.length} đơn đặt bàn mới` : 'Có đơn đặt bàn mới';
   const body =
     newBookings.length > 1
       ? `${first.customerName} và ${newBookings.length - 1} khách khác đang chờ duyệt`
@@ -102,22 +102,37 @@ export const AdminBookingNotifier: React.FC<Props> = ({ navigationRef }) => {
 
   return (
     <Animated.View
+      accessibilityLiveRegion="polite"
       style={[styles.wrap, { top: insets.top + spacing.sm, transform: [{ translateY }] }]}
       pointerEvents="box-none"
     >
-      <TouchableOpacity style={styles.card} activeOpacity={0.9} onPress={openBookings}>
-        <View style={styles.iconBox}>
-          <Ionicons name="notifications" size={22} color={colors.primaryDark} />
-        </View>
-        <View style={styles.textCol}>
-          <Text style={styles.title} numberOfLines={1}>{title}</Text>
-          <Text style={styles.body} numberOfLines={2}>{body}</Text>
-          <Text style={styles.action}>Chạm để xem & duyệt</Text>
-        </View>
-        <TouchableOpacity onPress={hide} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
+      <View style={styles.card}>
+        <TouchableOpacity
+          style={styles.mainAction}
+          activeOpacity={0.9}
+          accessibilityRole="button"
+          accessibilityLabel={`${title}. ${body}. Chạm để xem và duyệt`}
+          onPress={openBookings}
+        >
+          <View style={styles.iconBox}>
+            <Ionicons name="notifications" size={22} color={colors.espresso} />
+          </View>
+          <View style={styles.textCol}>
+            <Text style={styles.title}>{title}</Text>
+            <Text style={styles.body}>{body}</Text>
+            <Text style={styles.action}>Chạm để xem & duyệt</Text>
+          </View>
+        </TouchableOpacity>
+        <TouchableOpacity
+          onPress={hide}
+          accessibilityRole="button"
+          accessibilityLabel="Đóng thông báo đơn mới"
+          style={styles.closeBtn}
+          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+        >
           <Ionicons name="close" size={20} color={colors.textInverseMuted} />
         </TouchableOpacity>
-      </TouchableOpacity>
+      </View>
     </Animated.View>
   );
 };
@@ -127,30 +142,46 @@ const styles = StyleSheet.create({
     position: 'absolute',
     left: spacing.lg,
     right: spacing.lg,
+    maxWidth: 560,
+    alignSelf: 'center',
     zIndex: 1000,
     elevation: 20,
   },
   card: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.md,
+    gap: spacing.sm,
     backgroundColor: colors.espresso,
     borderRadius: radius.xl,
     padding: spacing.md,
     ...shadows.medium,
   },
+  mainAction: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    minHeight: 44,
+  },
+  closeBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: radius.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   iconBox: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     backgroundColor: colors.primaryLight,
     alignItems: 'center',
     justifyContent: 'center',
   },
   textCol: { flex: 1 },
-  title: { color: colors.textInverse, fontWeight: '800', fontSize: 15 },
-  body: { color: colors.textInverseMuted, fontSize: 13, marginTop: 2 },
-  action: { color: colors.primaryLight, fontSize: 12, fontWeight: '700', marginTop: 4 },
+  title: { color: colors.textInverse, fontWeight: '800', fontSize: 15, lineHeight: 22 },
+  body: { color: colors.textInverseMuted, fontSize: 13, lineHeight: 19, marginTop: 2 },
+  action: { color: colors.primaryLight, fontSize: 12, lineHeight: 18, fontWeight: '700', marginTop: 4 },
 });
 
 export default AdminBookingNotifier;

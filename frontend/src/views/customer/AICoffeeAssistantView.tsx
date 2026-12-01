@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import {
   View,
   Text,
@@ -12,8 +12,8 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { colors, radius, spacing, typography, shadows } from '../../theme/designTokens';
+import { useResponsive } from '../../theme/responsive';
 import { AnimatedScaleButton } from '../../components/AnimatedScaleButton';
-import { FadeInView } from '../../components/FadeInView';
 import { BentoCard } from '../../components/BentoCard';
 import { Badge } from '../../components/Badge';
 import { AIModel } from '../../models/AIModel';
@@ -28,16 +28,18 @@ interface Message {
   recommendation?: AICoffeeRecommendation;
 }
 
-const QUICK_MOODS = [
-  '⚡ Cần tỉnh táo tập trung cao độ',
-  '🍃 Thư giãn nhẹ nhàng, ít ngọt',
-  '☕ Tìm cà phê đặc sản vị béo ngậy',
-  '🍊 Thanh mát giải nhiệt mùa hè',
-  '🍰 Thức uống kèm bánh ngọt hẹn hò',
+const QUICK_MOODS: { label: string; icon: keyof typeof Ionicons.glyphMap }[] = [
+  { label: 'Cần tỉnh táo tập trung cao độ', icon: 'flash-outline' },
+  { label: 'Thư giãn nhẹ nhàng, ít ngọt', icon: 'leaf-outline' },
+  { label: 'Tìm cà phê đặc sản vị béo ngậy', icon: 'cafe-outline' },
+  { label: 'Thanh mát giải nhiệt mùa hè', icon: 'sunny-outline' },
+  { label: 'Thức uống kèm bánh ngọt hẹn hò', icon: 'restaurant-outline' },
 ];
 
 export const AICoffeeAssistantView: React.FC<{ navigation: any }> = ({ navigation }) => {
   const dispatch = useAppDispatch();
+  const responsive = useResponsive();
+  const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const [inputText, setInputText] = useState('');
   const [loading, setLoading] = useState(false);
   const [messages, setMessages] = useState<Message[]>([
@@ -82,10 +84,10 @@ export const AICoffeeAssistantView: React.FC<{ navigation: any }> = ({ navigatio
     }
   };
 
-  const handlePickDrink = (drinkName: string, price: number) => {
+  const handlePickDrink = (drinkName: string, price: number, menuItemId?: number) => {
     dispatch(
       addToCart({
-        menuItemId: Date.now(),
+        menuItemId: menuItemId ?? Date.now(),
         name: drinkName,
         price,
         quantity: 1,
@@ -104,29 +106,37 @@ export const AICoffeeAssistantView: React.FC<{ navigation: any }> = ({ navigatio
       {/* Header */}
       <View
         style={[
-          styles.header,
+          styles.headerOuter,
           { paddingTop: Math.max(insets.top, 16) + spacing.xs },
         ]}
       >
-        <View style={styles.headerLeft}>
-          <View style={styles.sparkleWrap}>
-            <Ionicons name="sparkles" size={20} color={colors.primaryDark} />
+        <View style={[styles.header, { paddingHorizontal: responsive.horizontalPadding }, responsive.pageContainerStyle]}>
+          <View style={styles.headerLeft}>
+            <View style={styles.sparkleWrap}>
+              <Ionicons name="sparkles" size={20} color={colors.primaryDark} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.headerTitle} accessibilityRole="header">Pam AI Coffee Sommelier</Text>
+              <Text style={styles.headerSub}>Tư vấn thức uống thông minh theo cảm xúc</Text>
+            </View>
           </View>
-          <View>
-            <Text style={styles.headerTitle}>Pam AI Coffee Sommelier</Text>
-            <Text style={styles.headerSub}>Tư vấn thức uống thông minh theo cảm xúc</Text>
-          </View>
+          <Badge label="AI BASIC" variant="amber" />
         </View>
-        <Badge label="AI BASIC" variant="amber" />
       </View>
 
       {/* Messages Feed */}
       <ScrollView
-        contentContainerStyle={styles.messagesScroll}
+        ref={scrollRef}
+        onContentSizeChange={() => scrollRef.current?.scrollToEnd({ animated: true })}
+        contentContainerStyle={[
+          styles.messagesScroll,
+          { paddingHorizontal: responsive.horizontalPadding },
+          responsive.pageContainerStyle,
+        ]}
         showsVerticalScrollIndicator={false}
       >
         {messages.map((msg) => (
-          <FadeInView
+          <View
             key={msg.id}
             style={[styles.msgWrapper, msg.sender === 'user' ? styles.msgUser : styles.msgAI]}
           >
@@ -136,36 +146,41 @@ export const AICoffeeAssistantView: React.FC<{ navigation: any }> = ({ navigatio
                   <Ionicons name="sparkles" size={14} color={colors.textInverse} />
                 </View>
                 <View style={styles.aiBubble}>
-                  <Text style={styles.aiBubbleText}>{msg.text}</Text>
+                  <Text style={styles.aiBubbleText}>{msg.text || 'Pam AI gợi ý đồ uống dành cho bạn:'}</Text>
 
                   {/* Recommendation Card */}
                   {msg.recommendation && (
                     <View style={styles.recContainer}>
-                      <Text style={styles.recHeading}>GỢI Ý TỪ BARISTA CHO BẠN:</Text>
-                      {msg.recommendation.recommendedDrinks.map((drink, i) => (
-                        <BentoCard key={i} variant="elevated" padding="md" style={styles.recDrinkCard}>
+                      <Text style={styles.recHeading}>Gợi ý từ Barista cho bạn:</Text>
+                      {(msg.recommendation.recommendedDrinks || []).map((drink, i) => (
+                        <BentoCard key={drink.id || i} variant="elevated" padding="md" style={styles.recDrinkCard}>
                           <View style={styles.recDrinkHeader}>
                             <Text style={styles.recDrinkName}>{drink.name}</Text>
                             <Text style={styles.recDrinkPrice}>
-                              {drink.price.toLocaleString('vi-VN')} đ
+                              {(drink.price || 0).toLocaleString('vi-VN')} đ
                             </Text>
                           </View>
-                          <Text style={styles.recDrinkReason}>{drink.reason}</Text>
+                          {drink.reason ? (
+                            <Text style={styles.recDrinkReason}>{drink.reason}</Text>
+                          ) : null}
 
                           <View style={styles.flavorRow}>
-                            {drink.flavorNotes.map((note, idx) => (
+                            {(drink.flavorNotes || []).map((note, idx) => (
                               <View key={idx} style={styles.flavorBadge}>
                                 <Text style={styles.flavorText}>{note}</Text>
                               </View>
                             ))}
-                            <View style={styles.sweetnessBadge}>
-                              <Text style={styles.sweetnessText}>{drink.suggestedSweetness}</Text>
-                            </View>
+                            {drink.suggestedSweetness ? (
+                              <View style={styles.sweetnessBadge}>
+                                <Text style={styles.sweetnessText}>{drink.suggestedSweetness}</Text>
+                              </View>
+                            ) : null}
                           </View>
 
                           <AnimatedScaleButton
-                            onPress={() => handlePickDrink(drink.name, drink.price)}
+                            onPress={() => handlePickDrink(drink.name, drink.price || 0, drink.id)}
                             style={styles.pickDrinkBtn}
+                            accessibilityLabel={`Đặt bàn chọn món ${drink.name}`}
                           >
                             <Ionicons name="add-circle-outline" size={16} color={colors.textInverse} />
                             <Text style={styles.pickDrinkBtnText}>Đặt Bàn Chọn Món Này</Text>
@@ -191,7 +206,7 @@ export const AICoffeeAssistantView: React.FC<{ navigation: any }> = ({ navigatio
                 <Text style={styles.userBubbleText}>{msg.text}</Text>
               </View>
             )}
-          </FadeInView>
+          </View>
         ))}
 
         {loading && (
@@ -204,37 +219,60 @@ export const AICoffeeAssistantView: React.FC<{ navigation: any }> = ({ navigatio
 
       {/* Quick Mood Chips */}
       <View style={styles.quickMoodContainer}>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.moodScroll}>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={[
+            styles.moodScroll,
+            { paddingHorizontal: responsive.horizontalPadding },
+            responsive.pageContainerStyle,
+          ]}
+        >
           {QUICK_MOODS.map((mood, idx) => (
             <AnimatedScaleButton
               key={idx}
-              onPress={() => handleSend(mood)}
+              onPress={() => handleSend(mood.label)}
               style={styles.moodChip}
               disabled={loading}
+              accessibilityLabel={`Gợi ý theo tâm trạng: ${mood.label}`}
             >
-              <Text style={styles.moodChipText}>{mood}</Text>
+              <Ionicons name={mood.icon} size={15} color={colors.primaryDark} />
+              <Text style={styles.moodChipText}>{mood.label}</Text>
             </AnimatedScaleButton>
           ))}
         </ScrollView>
       </View>
 
       {/* Input Box */}
-      <View style={styles.inputArea}>
-        <TextInput
-          style={styles.input}
-          value={inputText}
-          onChangeText={setInputText}
-          placeholder="Nói với Pam AI tâm trạng hoặc món bạn muốn..."
-          placeholderTextColor={colors.textMuted}
-          onSubmitEditing={() => handleSend(inputText)}
-        />
-        <AnimatedScaleButton
-          onPress={() => handleSend(inputText)}
-          style={styles.sendBtn}
-          disabled={loading || !inputText.trim()}
+      <View style={styles.inputAreaOuter}>
+        <View
+          style={[
+            styles.inputArea,
+            {
+              paddingHorizontal: responsive.horizontalPadding,
+              paddingBottom: Math.max(insets.bottom, spacing.md),
+            },
+            responsive.pageContainerStyle,
+          ]}
         >
-          <Ionicons name="send" size={18} color={colors.textInverse} />
-        </AnimatedScaleButton>
+          <TextInput
+            style={styles.input}
+            value={inputText}
+            onChangeText={setInputText}
+            placeholder="Nói với Pam AI tâm trạng hoặc món bạn muốn..."
+            placeholderTextColor={colors.textMuted}
+            onSubmitEditing={() => handleSend(inputText)}
+            accessibilityLabel="Nhập tâm trạng hoặc loại đồ uống bạn muốn"
+          />
+          <AnimatedScaleButton
+            onPress={() => handleSend(inputText)}
+            style={styles.sendBtn}
+            disabled={loading || !inputText.trim()}
+            accessibilityLabel="Gửi yêu cầu tư vấn tới Pam AI"
+          >
+            <Ionicons name="send" size={18} color={colors.textInverse} />
+          </AnimatedScaleButton>
+        </View>
       </View>
     </KeyboardAvoidingView>
   );
@@ -245,21 +283,24 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: colors.background,
   },
+  headerOuter: {
+    backgroundColor: colors.surface,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+  },
   header: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: spacing.lg,
-    paddingTop: spacing.lg,
+    paddingTop: spacing.xs,
     paddingBottom: spacing.sm,
-    backgroundColor: colors.surface,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border,
+    gap: spacing.sm,
   },
   headerLeft: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
+    flex: 1,
   },
   sparkleWrap: {
     width: 38,
@@ -276,10 +317,9 @@ const styles = StyleSheet.create({
   headerSub: {
     ...typography.caption,
     color: colors.textSecondary,
-    fontSize: 11,
   },
   messagesScroll: {
-    padding: spacing.lg,
+    paddingVertical: spacing.lg,
     paddingBottom: spacing.xxl,
   },
   msgWrapper: {
@@ -337,7 +377,8 @@ const styles = StyleSheet.create({
     paddingTop: spacing.sm,
   },
   recHeading: {
-    ...typography.overline,
+    ...typography.caption,
+    fontWeight: '700',
     color: colors.primaryDark,
     marginBottom: spacing.xs,
   },
@@ -349,6 +390,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: spacing.sm,
   },
   recDrinkName: {
     ...typography.bodyLarge,
@@ -362,42 +404,42 @@ const styles = StyleSheet.create({
     color: colors.primaryDark,
   },
   recDrinkReason: {
-    ...typography.caption,
+    ...typography.bodySmall,
     color: colors.textSecondary,
     marginTop: 4,
-    lineHeight: 18,
+    lineHeight: 20,
   },
   flavorRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 4,
+    gap: spacing.xs,
     marginVertical: spacing.xs,
   },
   flavorBadge: {
     backgroundColor: colors.surfaceSubtle,
-    paddingHorizontal: 8,
-    paddingVertical: 2,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 3,
     borderRadius: radius.sm,
   },
   flavorText: {
-    fontSize: 10,
+    ...typography.caption,
     color: colors.textSecondary,
     fontWeight: '600',
   },
   sweetnessBadge: {
     backgroundColor: colors.primarySubtle,
-    paddingHorizontal: 8,
-    paddingVertical: 2,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 3,
     borderRadius: radius.sm,
   },
   sweetnessText: {
-    fontSize: 10,
+    ...typography.caption,
     color: colors.primaryDark,
     fontWeight: '700',
   },
   pickDrinkBtn: {
     backgroundColor: colors.primary,
-    height: 38,
+    minHeight: 44,
     borderRadius: radius.sm,
     flexDirection: 'row',
     alignItems: 'center',
@@ -406,7 +448,7 @@ const styles = StyleSheet.create({
     marginTop: spacing.xs,
   },
   pickDrinkBtnText: {
-    ...typography.caption,
+    ...typography.bodySmall,
     color: colors.textInverse,
     fontWeight: '700',
   },
@@ -423,7 +465,7 @@ const styles = StyleSheet.create({
     ...typography.caption,
     color: colors.espresso,
     flex: 1,
-    lineHeight: 16,
+    lineHeight: 18,
   },
   loadingBubble: {
     flexDirection: 'row',
@@ -443,37 +485,44 @@ const styles = StyleSheet.create({
     borderTopColor: colors.border,
   },
   moodScroll: {
-    paddingHorizontal: spacing.md,
-    gap: spacing.xs,
+    gap: spacing.sm,
   },
   moodChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
     backgroundColor: colors.surfaceSubtle,
     paddingHorizontal: spacing.md,
-    height: 34,
+    minHeight: 44,
     borderRadius: radius.full,
     borderWidth: 1,
     borderColor: colors.border,
     justifyContent: 'center',
   },
   moodChipText: {
-    ...typography.caption,
+    ...typography.bodySmall,
     color: colors.textSecondary,
     fontWeight: '600',
+  },
+  inputAreaOuter: {
+    backgroundColor: colors.surface,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
   },
   inputArea: {
     flexDirection: 'row',
     alignItems: 'center',
-    padding: spacing.md,
-    backgroundColor: colors.surface,
+    paddingTop: spacing.md,
     gap: spacing.sm,
   },
   input: {
     flex: 1,
-    height: 44,
+    minHeight: 48,
     backgroundColor: colors.surfaceSubtle,
     borderRadius: radius.full,
     paddingHorizontal: spacing.lg,
     ...typography.body,
+    color: colors.textPrimary,
     borderWidth: 1,
     borderColor: colors.border,
   },

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   View,
   Text,
@@ -12,10 +12,9 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { colors, radius, spacing, typography, shadows } from '../../theme/designTokens';
+import { useResponsive } from '../../theme/responsive';
 import { AnimatedScaleButton } from '../../components/AnimatedScaleButton';
-import { FadeInView } from '../../components/FadeInView';
 import { BentoCard } from '../../components/BentoCard';
-import { Badge } from '../../components/Badge';
 import { BookingPresenter, BookingViewInterface } from '../../presenters/BookingPresenter';
 import { useAppDispatch, useAppSelector } from '../../store';
 import { addReservation, clearCurrentBooking } from '../../store/slices/bookingsSlice';
@@ -54,13 +53,22 @@ interface BookingViewProps {
 
 export const BookingView: React.FC<BookingViewProps> = ({ route, navigation }) => {
   const dispatch = useAppDispatch();
+  const responsive = useResponsive();
   const user = useAppSelector((state) => state.auth.user);
   const tables = useAppSelector((state) => state.tables.tables);
   const cart = useAppSelector((state) => state.menu.cart);
 
-  const [customerName, setCustomerName] = useState('');
-  const [phone, setPhone] = useState('');
+  const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const nameInputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
+  const phoneInputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
+  const dateInputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
+  const timeInputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
+
+  const [customerName, setCustomerName] = useState(user?.fullName || '');
+  const [nameError, setNameError] = useState('');
+  const [phone, setPhone] = useState(user?.phone || '');
   const [phoneError, setPhoneError] = useState('');
+  const [tableError, setTableError] = useState('');
 
   const handlePhoneChange = (text: string) => {
     const cleaned = text.replace(/[^0-9]/g, '').slice(0, 10);
@@ -68,12 +76,12 @@ export const BookingView: React.FC<BookingViewProps> = ({ route, navigation }) =
     if (cleaned.length === 10) {
       const vnPhoneRegex = /^0(3|5|7|8|9)[0-9]{8}$/;
       if (!vnPhoneRegex.test(cleaned)) {
-        setPhoneError('Đầu số không hợp lệ (cần bắt đầu bằng 03, 05, 07, 08, 09)');
+        setPhoneError('Đầu số không hợp lệ (cần bắt đầu bằng 03, 05, 07, 08, 09).');
       } else {
         setPhoneError('');
       }
     } else if (cleaned.length > 0 && !cleaned.startsWith('0')) {
-      setPhoneError('Số điện thoại phải bắt đầu bằng chữ số 0');
+      setPhoneError('Số điện thoại phải bắt đầu bằng chữ số 0.');
     } else {
       setPhoneError('');
     }
@@ -113,7 +121,7 @@ export const BookingView: React.FC<BookingViewProps> = ({ route, navigation }) =
     if (text.length >= 4) {
       const timeRegex = /^([0-1]?[0-9]|2[0-3]):[0-5][0-9]$/;
       if (!timeRegex.test(text.trim())) {
-        setTimeError('Định dạng giờ không hợp lệ (ví dụ: 08:30 hoặc 14:00)');
+        setTimeError('Định dạng giờ không hợp lệ (ví dụ: 08:30 hoặc 14:00).');
       } else {
         setTimeError('');
       }
@@ -133,6 +141,7 @@ export const BookingView: React.FC<BookingViewProps> = ({ route, navigation }) =
         dispatch(setTables(data));
         if (route?.params?.preselectedTable) {
           setSelectedTable(route.params.preselectedTable);
+          setTableError('');
         }
       });
     }
@@ -141,6 +150,7 @@ export const BookingView: React.FC<BookingViewProps> = ({ route, navigation }) =
   useEffect(() => {
     if (route?.params?.preselectedTable) {
       setSelectedTable(route.params.preselectedTable);
+      setTableError('');
     }
   }, [route?.params?.preselectedTable]);
 
@@ -164,48 +174,132 @@ export const BookingView: React.FC<BookingViewProps> = ({ route, navigation }) =
 
   const insets = useSafeAreaInsets();
 
+  const handleValidateAndSubmit = () => {
+    let firstInvalid: 'name' | 'phone' | 'date' | 'time' | 'table' | null = null;
+    if (!customerName.trim()) {
+      setNameError('Vui lòng nhập họ và tên người nhận bàn.');
+      firstInvalid = 'name';
+    } else {
+      setNameError('');
+    }
+    const vnPhoneRegex = /^0(3|5|7|8|9)[0-9]{8}$/;
+    if (!vnPhoneRegex.test(phone.trim())) {
+      setPhoneError('Số điện thoại phải gồm 10 chữ số, bắt đầu bằng 03, 05, 07, 08 hoặc 09.');
+      if (!firstInvalid) firstInvalid = 'phone';
+    } else {
+      setPhoneError('');
+    }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(reservationDate.trim()) || reservationDate < todayStr) {
+      setDateError(`Vui lòng chọn ngày hợp lệ theo định dạng YYYY-MM-DD từ hôm nay (${todayStr}).`);
+      if (!firstInvalid) firstInvalid = 'date';
+    } else {
+      setDateError('');
+    }
+    if (!/^([0-1]?[0-9]|2[0-3]):[0-5][0-9]$/.test(reservationTime.trim())) {
+      setTimeError('Vui lòng nhập giờ đến đúng định dạng HH:MM (ví dụ: 09:00 hoặc 14:30).');
+      if (!firstInvalid) firstInvalid = 'time';
+    } else {
+      setTimeError('');
+    }
+    if (!selectedTable) {
+      setTableError('Vui lòng chọn một bàn còn trống trước khi xác nhận.');
+      if (!firstInvalid) firstInvalid = 'table';
+    } else {
+      setTableError('');
+    }
+
+    if (firstInvalid === 'name') {
+      scrollRef.current?.scrollTo({ y: 0, animated: true });
+      nameInputRef.current?.focus();
+      return;
+    }
+    if (firstInvalid === 'phone') {
+      scrollRef.current?.scrollTo({ y: 80, animated: true });
+      phoneInputRef.current?.focus();
+      return;
+    }
+    if (firstInvalid === 'date') {
+      dateInputRef.current?.focus();
+      return;
+    }
+    if (firstInvalid === 'time') {
+      timeInputRef.current?.focus();
+      return;
+    }
+    if (firstInvalid === 'table') {
+      return;
+    }
+
+    presenter.submitReservation({
+      customerName,
+      phone,
+      email: user?.email,
+      selectedTable,
+      reservationDate,
+      reservationTime,
+      guestCount,
+      orderItems: cart,
+      specialRequests,
+    });
+  };
+
   return (
     <View style={styles.container}>
       <ScrollView
+        ref={scrollRef}
         contentContainerStyle={[
           styles.scroll,
           {
+            paddingHorizontal: responsive.horizontalPadding,
             paddingTop: Math.max(insets.top, 16) + spacing.xs,
             paddingBottom: 170,
           },
+          responsive.pageContainerStyle,
         ]}
         showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
       >
         {/* Header */}
-        <FadeInView style={styles.header}>
-          <Text style={styles.headerTitle}>Đặt Bàn Thưởng Thức</Text>
+        <View style={styles.header}>
+          <Text style={styles.headerTitle} accessibilityRole="header">Đặt Bàn Thưởng Thức</Text>
           <Text style={styles.headerSub}>
             Pam Coffee giữ bàn trước cho bạn 15 phút so với giờ hẹn
           </Text>
-        </FadeInView>
+        </View>
 
         {/* 1. Contact Information */}
-        <FadeInView delay={60} style={styles.sectionWrap}>
+        <View style={styles.sectionWrap}>
           <Text style={styles.sectionHeading}>1. Thông Tin Khách Hàng</Text>
           <BentoCard variant="elevated" padding="md">
-            <Text style={styles.label}>Họ và tên người nhận bàn *</Text>
+            <Text nativeID="booking-name-label" style={styles.label}>Họ và tên người nhận bàn *</Text>
             <TextInput
-              style={styles.input}
+              ref={nameInputRef}
+              style={[styles.input, nameError ? styles.inputError : null]}
               value={customerName}
-              onChangeText={setCustomerName}
+              onChangeText={(t) => {
+                setCustomerName(t);
+                if (nameError) setNameError('');
+              }}
               placeholder="Nhập họ và tên..."
               placeholderTextColor={colors.textMuted}
+              autoComplete="name"
+              accessibilityLabelledBy="booking-name-label"
             />
+            {nameError ? <Text style={styles.errorText}>{nameError}</Text> : null}
 
-            <Text style={[styles.label, { marginTop: spacing.md }]}>Số điện thoại liên hệ *</Text>
+            <Text nativeID="booking-phone-label" style={[styles.label, { marginTop: spacing.md }]}>Số điện thoại liên hệ *</Text>
             <TextInput
+              ref={phoneInputRef}
               style={[styles.input, phoneError ? styles.inputError : null]}
               value={phone}
               onChangeText={handlePhoneChange}
               placeholder="Ví dụ: 0901234567"
               placeholderTextColor={colors.textMuted}
               keyboardType="phone-pad"
+              inputMode="tel"
+              autoComplete="tel"
               maxLength={10}
+              accessibilityLabelledBy="booking-phone-label"
             />
             {phoneError ? (
               <Text style={styles.errorText}>{phoneError}</Text>
@@ -213,10 +307,10 @@ export const BookingView: React.FC<BookingViewProps> = ({ route, navigation }) =
               <Text style={styles.phoneHint}>Quy tắc: 10 chữ số (bắt đầu bằng 03, 05, 07, 08, 09)</Text>
             )}
           </BentoCard>
-        </FadeInView>
+        </View>
 
         {/* 2. Date, Time & Guests */}
-        <FadeInView delay={120} style={styles.sectionWrap}>
+        <View style={styles.sectionWrap}>
           <Text style={styles.sectionHeading}>2. Thời Gian & Số Lượng Khách</Text>
           <BentoCard variant="elevated" padding="md">
             <View style={styles.rowBetween}>
@@ -225,15 +319,17 @@ export const BookingView: React.FC<BookingViewProps> = ({ route, navigation }) =
                 <AnimatedScaleButton
                   onPress={() => setGuestCount(Math.max(1, guestCount - 1))}
                   style={styles.counterBtn}
+                  accessibilityLabel="Giảm số khách"
                 >
-                  <Ionicons name="remove" size={16} color={colors.textPrimary} />
+                  <Ionicons name="remove" size={18} color={colors.textPrimary} />
                 </AnimatedScaleButton>
                 <Text style={styles.guestValue}>{guestCount} người</Text>
                 <AnimatedScaleButton
                   onPress={() => setGuestCount(guestCount + 1)}
                   style={styles.counterBtn}
+                  accessibilityLabel="Tăng số khách"
                 >
-                  <Ionicons name="add" size={16} color={colors.textPrimary} />
+                  <Ionicons name="add" size={18} color={colors.textPrimary} />
                 </AnimatedScaleButton>
               </View>
             </View>
@@ -246,12 +342,21 @@ export const BookingView: React.FC<BookingViewProps> = ({ route, navigation }) =
               </View>
             </View>
 
-            {/* Quick date selector chips (realtime từ hôm nay trở đi) */}
+            {/* Quick date selector chips */}
             <ScrollView
               horizontal
               showsHorizontalScrollIndicator={false}
               keyboardShouldPersistTaps="handled"
               nestedScrollEnabled
+              {...(Platform.OS === 'web'
+                ? {
+                    onWheel: (e: any) => {
+                      if (e.deltaY !== 0 && Math.abs(e.deltaX) < Math.abs(e.deltaY)) {
+                        e.currentTarget.scrollLeft += e.deltaY;
+                      }
+                    },
+                  }
+                : {})}
               contentContainerStyle={styles.dateScroll}
             >
               {upcomingDays.map((item) => {
@@ -261,6 +366,8 @@ export const BookingView: React.FC<BookingViewProps> = ({ route, navigation }) =
                     key={item.dateStr}
                     onPress={() => handleDateSelect(item.dateStr)}
                     style={[styles.dateChip, isSelected && styles.dateChipActive]}
+                    accessibilityLabel={`Chọn ngày ${item.label} ${item.day}/${item.month}`}
+                    accessibilityState={{ selected: isSelected }}
                   >
                     <Text style={[styles.dateChipDay, isSelected && styles.dateChipDayActive]}>
                       {item.label}
@@ -274,14 +381,16 @@ export const BookingView: React.FC<BookingViewProps> = ({ route, navigation }) =
             </ScrollView>
 
             <View style={styles.customDateRow}>
-              <Text style={styles.customTimeLabel}>Hoặc nhập ngày khác (YYYY-MM-DD):</Text>
+              <Text nativeID="booking-date-label" style={styles.customTimeLabel}>Hoặc nhập ngày khác (YYYY-MM-DD):</Text>
               <TextInput
+                ref={dateInputRef}
                 style={[styles.customTimeInput, dateError ? styles.inputError : null]}
                 value={reservationDate}
                 onChangeText={handleDateTextChange}
                 placeholder="YYYY-MM-DD"
                 placeholderTextColor={colors.textMuted}
                 maxLength={10}
+                accessibilityLabelledBy="booking-date-label"
               />
               {dateError ? (
                 <Text style={styles.errorText}>{dateError}</Text>
@@ -290,8 +399,9 @@ export const BookingView: React.FC<BookingViewProps> = ({ route, navigation }) =
               )}
             </View>
 
-            <Text style={[styles.label, { marginTop: spacing.md }]}>Khung giờ đến: *</Text>
+            <Text nativeID="booking-time-label" style={[styles.label, { marginTop: spacing.md }]}>Khung giờ đến: *</Text>
             <TextInput
+              ref={timeInputRef}
               style={[styles.input, timeError ? styles.inputError : null]}
               value={reservationTime}
               onChangeText={handleTimeChange}
@@ -299,6 +409,7 @@ export const BookingView: React.FC<BookingViewProps> = ({ route, navigation }) =
               placeholderTextColor={colors.textMuted}
               keyboardType="numbers-and-punctuation"
               maxLength={5}
+              accessibilityLabelledBy="booking-time-label"
             />
             {timeError ? (
               <Text style={styles.errorText}>{timeError}</Text>
@@ -306,13 +417,17 @@ export const BookingView: React.FC<BookingViewProps> = ({ route, navigation }) =
               <Text style={styles.phoneHint}>Định dạng giờ:phút (ví dụ: 08:30 hoặc 14:00)</Text>
             )}
           </BentoCard>
-        </FadeInView>
+        </View>
 
         {/* 3. Table Choice */}
-        <FadeInView delay={180} style={styles.sectionWrap}>
+        <View style={styles.sectionWrap}>
           <View style={styles.rowBetween}>
             <Text style={styles.sectionHeading}>3. Chọn Bàn Trống</Text>
-            <AnimatedScaleButton onPress={() => navigation.navigate('Tables')}>
+            <AnimatedScaleButton
+              onPress={() => navigation.navigate('Tables')}
+              style={styles.sectionActionBtn}
+              accessibilityLabel="Xem sơ đồ bàn chi tiết"
+            >
               <Text style={styles.viewMapText}>Xem sơ đồ</Text>
             </AnimatedScaleButton>
           </View>
@@ -338,8 +453,13 @@ export const BookingView: React.FC<BookingViewProps> = ({ route, navigation }) =
               return (
                 <AnimatedScaleButton
                   key={t.id}
-                  onPress={() => setSelectedTable(t)}
+                  onPress={() => {
+                    setSelectedTable(t);
+                    setTableError('');
+                  }}
                   style={[styles.tableChoiceCard, isSelected && styles.tableChoiceCardActive]}
+                  accessibilityLabel={`Chọn bàn ${t.tableNumber || t.id}, sức chứa ${t.capacity || (t as any).seats || 4} chỗ`}
+                  accessibilityState={{ selected: isSelected }}
                 >
                   <View style={[styles.tableNumberBox, isSelected && styles.tableNumberBoxActive]}>
                     <Text style={[styles.tableNumberBoxText, isSelected && styles.tableNumberBoxTextActive]}>
@@ -354,13 +474,16 @@ export const BookingView: React.FC<BookingViewProps> = ({ route, navigation }) =
               );
             })}
           </ScrollView>
-        </FadeInView>
+          {tableError ? <Text style={styles.errorText}>{tableError}</Text> : null}
+        </View>
 
         {/* 4. Pre-ordered Drinks */}
-        <FadeInView delay={240} style={styles.sectionWrap}>
+        <View style={styles.sectionWrap}>
           <View style={styles.rowBetween}>
             <Text style={styles.sectionHeading}>4. Món Đặt Trước ({cart.length})</Text>
             <AnimatedScaleButton
+              style={styles.sectionActionBtn}
+              accessibilityLabel="Thêm món đặt trước từ thực đơn"
               onPress={() =>
                 navigation.navigate('CustomerTabs', {
                   screen: 'Menu',
@@ -385,6 +508,7 @@ export const BookingView: React.FC<BookingViewProps> = ({ route, navigation }) =
                     })
                   }
                   style={styles.pickDrinkBtn}
+                  accessibilityLabel="Mở thực đơn để chọn món"
                 >
                   <Text style={styles.pickDrinkBtnText}>Chọn món ngay</Text>
                 </AnimatedScaleButton>
@@ -394,7 +518,7 @@ export const BookingView: React.FC<BookingViewProps> = ({ route, navigation }) =
                 {cart.map((item, idx) => (
                   <View key={idx} style={styles.cartItemRow}>
                     <View style={styles.cartItemLeft}>
-                      <Text style={styles.cartItemName} numberOfLines={1}>
+                      <Text style={styles.cartItemName} numberOfLines={2}>
                         {item.name}
                       </Text>
                       <Text style={styles.cartItemSub}>
@@ -409,11 +533,11 @@ export const BookingView: React.FC<BookingViewProps> = ({ route, navigation }) =
               </View>
             )}
           </BentoCard>
-        </FadeInView>
+        </View>
 
         {/* 5. Special Notes */}
-        <FadeInView delay={300} style={styles.sectionWrap}>
-          <Text style={styles.sectionHeading}>5. Ghi Chú Đặc Biệt (Tùy chọn)</Text>
+        <View style={styles.sectionWrap}>
+          <Text nativeID="booking-notes-label" style={styles.sectionHeading}>5. Ghi Chú Đặc Biệt (Tùy chọn)</Text>
           <BentoCard variant="elevated" padding="md">
             <TextInput
               style={styles.textArea}
@@ -423,12 +547,13 @@ export const BookingView: React.FC<BookingViewProps> = ({ route, navigation }) =
               placeholderTextColor={colors.textMuted}
               multiline
               numberOfLines={3}
+              accessibilityLabelledBy="booking-notes-label"
             />
           </BentoCard>
-        </FadeInView>
+        </View>
 
         {/* Deposit Calculation Summary */}
-        <FadeInView delay={360} style={styles.sectionWrap}>
+        <View style={styles.sectionWrap}>
           <BentoCard variant="amber" padding="lg">
             <Text style={styles.summaryTitle}>Tóm Tắt Thanh Toán & Tiền Cọc</Text>
             <View style={styles.summaryRow}>
@@ -448,42 +573,43 @@ export const BookingView: React.FC<BookingViewProps> = ({ route, navigation }) =
               * Tiền cọc sẽ được trừ trực tiếp vào hóa đơn tại quầy khi bạn check-in.
             </Text>
           </BentoCard>
-        </FadeInView>
+        </View>
       </ScrollView>
 
       {/* Sticky Bottom Action */}
-      <View style={styles.bottomBar}>
-        <View>
-          <Text style={styles.bottomDepositLabel}>Tiền cọc giữ chỗ</Text>
-          <Text style={styles.bottomDepositPrice}>{depositAmount.toLocaleString('vi-VN')} đ</Text>
-        </View>
-
-        <AnimatedScaleButton
-          onPress={() =>
-            presenter.submitReservation({
-              customerName,
-              phone,
-              email: user?.email,
-              selectedTable,
-              reservationDate,
-              reservationTime,
-              guestCount,
-              orderItems: cart,
-              specialRequests,
-            })
-          }
-          style={styles.submitBtn}
-          disabled={loading}
+      <View style={styles.bottomBarOuter}>
+        <View
+          style={[
+            styles.bottomBar,
+            {
+              minHeight: 76 + Math.max(insets.bottom, 8),
+              paddingBottom: Math.max(insets.bottom, 8),
+              paddingHorizontal: responsive.horizontalPadding,
+            },
+            responsive.pageContainerStyle,
+          ]}
         >
-          {loading ? (
-            <ActivityIndicator color={colors.textInverse} />
-          ) : (
-            <>
-              <Text style={styles.submitBtnText}>Xác Nhận Đặt Bàn</Text>
-              <Ionicons name="checkmark-circle" size={18} color={colors.textInverse} />
-            </>
-          )}
-        </AnimatedScaleButton>
+          <View>
+            <Text style={styles.bottomDepositLabel}>Tiền cọc giữ chỗ</Text>
+            <Text style={styles.bottomDepositPrice}>{depositAmount.toLocaleString('vi-VN')} đ</Text>
+          </View>
+
+          <AnimatedScaleButton
+            onPress={handleValidateAndSubmit}
+            style={[styles.submitBtn, loading && { opacity: 0.7 }]}
+            disabled={loading}
+            accessibilityLabel={`Xác nhận đặt bàn với tiền cọc ${depositAmount.toLocaleString('vi-VN')} đồng`}
+          >
+            {loading ? (
+              <ActivityIndicator color={colors.textInverse} />
+            ) : (
+              <>
+                <Text style={styles.submitBtnText}>Xác Nhận Đặt Bàn</Text>
+                <Ionicons name="checkmark-circle" size={18} color={colors.textInverse} />
+              </>
+            )}
+          </AnimatedScaleButton>
+        </View>
       </View>
     </View>
   );
@@ -523,13 +649,18 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
   },
+  sectionActionBtn: {
+    minHeight: 44,
+    justifyContent: 'center',
+    paddingHorizontal: spacing.xs,
+  },
   viewMapText: {
-    ...typography.caption,
+    ...typography.bodySmall,
     color: colors.primaryDark,
     fontWeight: '700',
   },
   label: {
-    ...typography.caption,
+    ...typography.bodySmall,
     fontWeight: '700',
     color: colors.textPrimary,
     marginBottom: spacing.xs,
@@ -540,7 +671,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
     paddingHorizontal: spacing.md,
-    height: 44,
+    minHeight: 48,
     ...typography.body,
     color: colors.textPrimary,
   },
@@ -552,14 +683,12 @@ const styles = StyleSheet.create({
     ...typography.caption,
     color: colors.danger,
     marginTop: 4,
-    fontSize: 12,
     fontWeight: '600',
   },
   phoneHint: {
     ...typography.caption,
     color: colors.textMuted,
     marginTop: 4,
-    fontSize: 11,
   },
   textArea: {
     backgroundColor: colors.surfaceSubtle,
@@ -568,7 +697,7 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
-    height: 80,
+    minHeight: 88,
     ...typography.body,
     color: colors.textPrimary,
     textAlignVertical: 'top',
@@ -582,8 +711,8 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
   },
   counterBtn: {
-    width: 36,
-    height: 36,
+    width: 44,
+    height: 44,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -622,14 +751,15 @@ const styles = StyleSheet.create({
   },
   dateChip: {
     paddingHorizontal: spacing.md,
-    paddingVertical: 6,
+    paddingVertical: spacing.sm,
+    minHeight: 48,
     borderRadius: radius.md,
     backgroundColor: colors.surfaceSubtle,
     borderWidth: 1,
     borderColor: colors.border,
     alignItems: 'center',
     justifyContent: 'center',
-    minWidth: 80,
+    minWidth: 84,
   },
   dateChipActive: {
     backgroundColor: colors.espresso,
@@ -637,7 +767,6 @@ const styles = StyleSheet.create({
   },
   dateChipDay: {
     ...typography.caption,
-    fontSize: 12,
     fontWeight: '700',
     color: colors.textPrimary,
   },
@@ -646,18 +775,17 @@ const styles = StyleSheet.create({
   },
   dateChipDate: {
     ...typography.caption,
-    fontSize: 10,
     color: colors.textMuted,
     marginTop: 2,
   },
   dateChipDateActive: {
-    color: colors.primaryLight,
+    color: colors.accentHighlight,
   },
   customDateRow: {
     marginTop: spacing.sm,
   },
   customTimeLabel: {
-    ...typography.caption,
+    ...typography.bodySmall,
     color: colors.textSecondary,
     marginBottom: 6,
     fontWeight: '600',
@@ -668,9 +796,8 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
     paddingHorizontal: spacing.md,
-    height: 40,
+    minHeight: 48,
     ...typography.body,
-    fontSize: 14,
     color: colors.textPrimary,
   },
   tableScroll: {
@@ -721,7 +848,7 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   tableChoiceArea: {
-    fontSize: 10,
+    ...typography.caption,
     color: colors.textMuted,
   },
   emptyCartBox: {
@@ -729,20 +856,20 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.lg,
   },
   emptyCartText: {
-    ...typography.caption,
+    ...typography.bodySmall,
     color: colors.textMuted,
     marginTop: spacing.xs,
   },
   pickDrinkBtn: {
     marginTop: spacing.sm,
-    paddingHorizontal: spacing.md,
-    height: 34,
+    paddingHorizontal: spacing.lg,
+    minHeight: 44,
     borderRadius: radius.full,
     backgroundColor: colors.primarySubtle,
     justifyContent: 'center',
   },
   pickDrinkBtnText: {
-    ...typography.caption,
+    ...typography.bodySmall,
     color: colors.primaryDark,
     fontWeight: '700',
   },
@@ -794,7 +921,7 @@ const styles = StyleSheet.create({
   },
   summaryDivider: {
     height: 1,
-    backgroundColor: 'rgba(217, 119, 6, 0.25)',
+    backgroundColor: colors.borderStrong,
     marginVertical: spacing.sm,
   },
   summaryTotalLabel: {
@@ -813,23 +940,23 @@ const styles = StyleSheet.create({
     ...typography.caption,
     color: colors.textMuted,
     marginTop: spacing.xs,
-    fontSize: 11,
   },
-  bottomBar: {
+  bottomBarOuter: {
     position: 'absolute',
     bottom: 0,
     left: 0,
     right: 0,
-    height: 76,
     backgroundColor: colors.surface,
     borderTopWidth: 1,
     borderTopColor: colors.border,
+    ...shadows.medium,
+  },
+  bottomBar: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: spacing.lg,
-    paddingBottom: spacing.xs,
-    ...shadows.medium,
+    paddingTop: spacing.sm,
+    gap: spacing.md,
   },
   bottomDepositLabel: {
     ...typography.caption,

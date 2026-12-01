@@ -12,7 +12,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, radius, spacing, typography, shadows } from '../../theme/designTokens';
 import { useResponsive } from '../../theme/responsive';
 import { AnimatedScaleButton } from '../../components/AnimatedScaleButton';
-import { FadeInView } from '../../components/FadeInView';
 import { BentoCard } from '../../components/BentoCard';
 import { Badge, BadgeVariant } from '../../components/Badge';
 import { TablesPresenter, TablesViewInterface } from '../../presenters/TablesPresenter';
@@ -91,20 +90,24 @@ export const TablesView: React.FC<TablesViewProps> = ({ navigation }) => {
   return (
     <View style={[styles.container, { paddingTop: Math.max(insets.top, 16) + spacing.xs }]}>
       {/* Navigation Header Bar with Back Button */}
-      <View style={[styles.navHeader, { paddingHorizontal: responsive.horizontalPadding }]}>
-        <AnimatedScaleButton
-          onPress={handleGoBack}
-          style={styles.backBtn}
-        >
-          <Ionicons name="arrow-back" size={22} color={colors.textPrimary} />
-        </AnimatedScaleButton>
-        <Text style={styles.navTitle} numberOfLines={1}>Sơ Đồ Bàn Quán</Text>
-        <AnimatedScaleButton
-          onPress={() => presenter.loadTables()}
-          style={styles.backBtn}
-        >
-          <Ionicons name="refresh" size={20} color={colors.textPrimary} />
-        </AnimatedScaleButton>
+      <View style={styles.navHeaderOuter}>
+        <View style={[styles.navHeader, { paddingHorizontal: responsive.horizontalPadding }, responsive.pageContainerStyle]}>
+          <AnimatedScaleButton
+            onPress={handleGoBack}
+            style={styles.backBtn}
+            accessibilityLabel="Quay lại"
+          >
+            <Ionicons name="arrow-back" size={22} color={colors.textPrimary} />
+          </AnimatedScaleButton>
+          <Text style={styles.navTitle} numberOfLines={1} accessibilityRole="header">Sơ Đồ Bàn Quán</Text>
+          <AnimatedScaleButton
+            onPress={() => presenter.loadTables()}
+            style={styles.backBtn}
+            accessibilityLabel="Làm mới sơ đồ bàn"
+          >
+            <Ionicons name="refresh" size={20} color={colors.textPrimary} />
+          </AnimatedScaleButton>
+        </View>
       </View>
 
       {/* Area Selector Filter Tabs */}
@@ -126,6 +129,7 @@ export const TablesView: React.FC<TablesViewProps> = ({ navigation }) => {
           contentContainerStyle={[
             styles.filterScroll,
             { paddingHorizontal: responsive.horizontalPadding },
+            responsive.pageContainerStyle,
           ]}
         >
           {AREAS.map((a) => {
@@ -135,6 +139,8 @@ export const TablesView: React.FC<TablesViewProps> = ({ navigation }) => {
                 key={a.key}
                 onPress={() => setSelectedArea(a.key)}
                 style={[styles.areaChip, isActive && styles.areaChipActive]}
+                accessibilityLabel={`Khu vực ${a.label}`}
+                accessibilityState={{ selected: isActive }}
               >
                 <Text style={[styles.areaChipText, isActive && styles.areaChipTextActive]}>
                   {a.label}
@@ -169,6 +175,7 @@ export const TablesView: React.FC<TablesViewProps> = ({ navigation }) => {
           contentContainerStyle={[
             styles.listContainer,
             { paddingHorizontal: responsive.horizontalPadding },
+            responsive.pageContainerStyle,
           ]}
           showsVerticalScrollIndicator={false}
         >
@@ -178,22 +185,23 @@ export const TablesView: React.FC<TablesViewProps> = ({ navigation }) => {
               { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md },
             ]}
           >
-            {filteredTables.map((table, index) => {
+            {filteredTables.map((table) => {
               const statusBadge = getStatusBadge(table.status);
               const isAvailable = table.status === 'AVAILABLE';
-              const cardWidth =
-                (responsive.width - responsive.horizontalPadding * 2 - spacing.md) / 2;
+              const cols = responsive.gridColumns;
+              const availableWidth = responsive.contentWidth - responsive.horizontalPadding * 2;
+              const cardWidth = Math.floor((availableWidth - (cols - 1) * spacing.md) / cols);
 
               return (
-                <FadeInView
+                <View
                   key={table.id}
-                  delay={index * 30}
-                  style={{ width: responsive.columns > 2 ? '31%' : cardWidth }}
+                  style={{ width: cardWidth }}
                 >
                   <AnimatedScaleButton
                     onPress={() => handleSelectTable(table)}
                     disabled={!isAvailable}
                     style={styles.tableCardTouchable}
+                    accessibilityLabel={`Bàn ${table.tableNumber || table.id}, ${statusBadge.label}, sức chứa ${table.capacity || table.seats || 4} người`}
                   >
                     <BentoCard
                       variant="elevated"
@@ -214,7 +222,7 @@ export const TablesView: React.FC<TablesViewProps> = ({ navigation }) => {
                       </View>
 
                       <View style={styles.tableNameWrap}>
-                        <Text style={styles.tableName} numberOfLines={1}>
+                        <Text style={styles.tableName} numberOfLines={2}>
                           {table.name || `Bàn ${table.tableNumber || `0${table.id}`}`}
                         </Text>
                       </View>
@@ -244,7 +252,7 @@ export const TablesView: React.FC<TablesViewProps> = ({ navigation }) => {
                       </View>
                     </BentoCard>
                   </AnimatedScaleButton>
-                </FadeInView>
+                </View>
               );
             })}
           </View>
@@ -259,14 +267,16 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: colors.background,
   },
+  navHeaderOuter: {
+    backgroundColor: colors.surface,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+  },
   navHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     paddingVertical: spacing.sm,
-    backgroundColor: colors.surface,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border,
   },
   backBtn: {
     width: 44,
@@ -296,7 +306,7 @@ const styles = StyleSheet.create({
   },
   areaChip: {
     paddingHorizontal: spacing.md,
-    height: 38,
+    minHeight: 44,
     borderRadius: radius.full,
     backgroundColor: colors.surfaceSubtle,
     borderWidth: 1,
@@ -309,7 +319,7 @@ const styles = StyleSheet.create({
     borderColor: colors.espresso,
   },
   areaChipText: {
-    ...typography.caption,
+    ...typography.bodySmall,
     color: colors.textSecondary,
     fontWeight: '600',
   },
@@ -319,6 +329,7 @@ const styles = StyleSheet.create({
   },
   legendRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'center',
     gap: spacing.lg,
     paddingVertical: spacing.sm,
@@ -368,6 +379,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: spacing.xs,
+    flexWrap: 'wrap',
   },
   tableNumberWrap: {
     minWidth: 44,
@@ -411,7 +424,8 @@ const styles = StyleSheet.create({
   },
   perksRow: {
     flexDirection: 'row',
-    gap: 4,
+    flexWrap: 'wrap',
+    gap: spacing.xs,
     marginTop: spacing.xs,
   },
   perkBadge: {
@@ -424,7 +438,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.sm,
   },
   perkText: {
-    fontSize: 10,
+    ...typography.caption,
     color: colors.primaryDark,
     fontWeight: '600',
   },

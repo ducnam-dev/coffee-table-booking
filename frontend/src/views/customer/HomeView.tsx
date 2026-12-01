@@ -5,7 +5,6 @@ import {
   ScrollView,
   StyleSheet,
   Image,
-  Dimensions,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -23,7 +22,6 @@ import { MenuModel } from '../../models/MenuModel';
 import { TableModel } from '../../models/TableModel';
 import { TrackingModel } from '../../models/TrackingModel';
 import { setRecommendations } from '../../store/slices/trackingSlice';
-import { MenuItem, CoffeeTable } from '../../types';
 
 interface HomeViewProps {
   navigation: any;
@@ -58,28 +56,32 @@ export const HomeView: React.FC<HomeViewProps> = ({ navigation }) => {
           paddingTop: Math.max(insets.top, 16) + spacing.xs,
           paddingBottom: 40,
         },
+        responsive.pageContainerStyle,
       ]}
       showsVerticalScrollIndicator={false}
     >
       {/* Top Bar with Personalized Warm Greeting */}
-      <FadeInView style={styles.topBar}>
+      <View style={styles.topBar}>
         <View style={styles.greetingBlock}>
-          <Text style={styles.welcomeLabel}>CHÀO BUỔI SÁNG</Text>
-          <Text style={styles.userName} numberOfLines={1}>
-            {user?.fullName || 'Quý khách Pam Coffee'}
+          <Text style={styles.userName} accessibilityRole="header">
+            {user?.fullName ? `Xin chào, ${user.fullName}` : 'Xin chào, Quý khách Pam Coffee'}
+          </Text>
+          <Text style={styles.welcomeSub}>
+            Chúc bạn một ngày nhiều năng lượng cùng hương vị phin
           </Text>
         </View>
         <AnimatedScaleButton
           onPress={() => navigation.navigate('Notifications')}
           style={styles.notificationBtn}
+          accessibilityLabel="Mở thông báo"
         >
           <Ionicons name="notifications-outline" size={22} color={colors.textPrimary} />
           <View style={styles.notificationDot} />
         </AnimatedScaleButton>
-      </FadeInView>
+      </View>
 
-      {/* Hero Bento Card - Anti AI Slop, Rich Artisanal Heritage */}
-      <FadeInView delay={100}>
+      {/* Hero Bento Card */}
+      <FadeInView>
         <BentoCard variant="dark" padding="xl" style={styles.heroCard}>
           <View style={styles.heroRow}>
             <View style={styles.heroTextCol}>
@@ -88,16 +90,17 @@ export const HomeView: React.FC<HomeViewProps> = ({ navigation }) => {
                 variant="amber"
                 icon={<Ionicons name="radio-button-on" size={12} color={colors.primaryDark} />}
               />
-              <Text style={styles.heroTitle}>
+              <Text style={styles.heroTitle} accessibilityRole="header">
                 Hương Vị Phin Đậm Đà,{'\n'}Không Gian Kết Nối
               </Text>
-              <Text style={styles.heroSubtitle} numberOfLines={2}>
+              <Text style={styles.heroSubtitle}>
                 Hiện có {availableTablesCount} bàn sẵn sàng đón bạn thưởng thức.
               </Text>
               <View style={styles.heroActionRow}>
                 <AnimatedScaleButton
                   onPress={() => navigation.navigate('Booking')}
                   style={styles.heroReserveBtn}
+                  accessibilityLabel="Đặt bàn ngay"
                 >
                   <Text style={styles.heroReserveBtnText}>Đặt Bàn Ngay</Text>
                   <Ionicons name="arrow-forward" size={16} color={colors.textInverse} />
@@ -106,6 +109,7 @@ export const HomeView: React.FC<HomeViewProps> = ({ navigation }) => {
                 <AnimatedScaleButton
                   onPress={() => navigation.navigate('Tables')}
                   style={styles.heroMapBtn}
+                  accessibilityLabel="Xem sơ đồ bàn"
                 >
                   <Text style={styles.heroMapBtnText}>Xem Sơ Đồ</Text>
                 </AnimatedScaleButton>
@@ -116,11 +120,11 @@ export const HomeView: React.FC<HomeViewProps> = ({ navigation }) => {
       </FadeInView>
 
       {/* Quick Asymmetric Bento Hub */}
-      <FadeInView delay={180} style={styles.bentoGrid}>
-        {/* Bento 1: Pam AI Coffee Sommelier */}
+      <View style={styles.bentoGrid}>
         <AnimatedScaleButton
           onPress={() => navigation.navigate('AICoffeeAssistant')}
           style={styles.bentoItemWide}
+          accessibilityLabel="Hỏi Trợ Lý Pam AI để gợi ý đồ uống"
         >
           <BentoCard variant="amber" padding="lg" style={styles.aiBentoCard}>
             <View style={styles.aiBadgeRow}>
@@ -130,21 +134,21 @@ export const HomeView: React.FC<HomeViewProps> = ({ navigation }) => {
               <Badge label="AI SOMMELIER" variant="amber" />
             </View>
             <Text style={styles.aiBentoTitle}>Chưa biết uống gì hôm nay?</Text>
-            <Text style={styles.aiBentoDesc} numberOfLines={2}>
+            <Text style={styles.aiBentoDesc}>
               Hỏi Trợ Lý Pam AI để được gợi ý theo tâm trạng & sở thích của riêng bạn.
             </Text>
           </BentoCard>
         </AnimatedScaleButton>
 
-        {/* Bento 2: Sơ đồ bàn & Thực đơn chia 2 cột */}
         <View style={styles.bentoRow}>
           <AnimatedScaleButton
             onPress={() => navigation.navigate('Tables')}
             style={styles.bentoHalf}
+            accessibilityLabel={`Sơ đồ bàn, ${tables.length} vị trí đa dạng`}
           >
             <BentoCard variant="elevated" padding="md" style={styles.halfCard}>
               <View style={styles.iconSquare}>
-                <Ionicons name="grid-outline" size={20} color={colors.primary} />
+                <Ionicons name="grid-outline" size={20} color={colors.primaryDark} />
               </View>
               <Text style={styles.halfTitle}>Sơ Đồ Bàn</Text>
               <Text style={styles.halfSub}>{tables.length} vị trí đa dạng</Text>
@@ -154,20 +158,21 @@ export const HomeView: React.FC<HomeViewProps> = ({ navigation }) => {
           <AnimatedScaleButton
             onPress={() => navigation.navigate('Menu')}
             style={styles.bentoHalf}
+            accessibilityLabel={`Thực đơn, ${menuItems.length} món đặc sản`}
           >
             <BentoCard variant="elevated" padding="md" style={styles.halfCard}>
               <View style={styles.iconSquare}>
-                <Ionicons name="book-outline" size={20} color={colors.primary} />
+                <Ionicons name="book-outline" size={20} color={colors.primaryDark} />
               </View>
               <Text style={styles.halfTitle}>Thực Đơn</Text>
               <Text style={styles.halfSub}>{menuItems.length} món đặc sản</Text>
             </BentoCard>
           </AnimatedScaleButton>
         </View>
-      </FadeInView>
+      </View>
 
       {/* Signature Drinks Section */}
-      <FadeInView delay={240} style={styles.sectionWrap}>
+      <View style={styles.sectionWrap}>
         <SectionHeader
           title="Món Nước Nổi Bật"
           subtitle="Tuyển chọn từ những hạt Robusta & Arabica thượng hạng"
@@ -185,12 +190,17 @@ export const HomeView: React.FC<HomeViewProps> = ({ navigation }) => {
               key={drink.id}
               onPress={() => navigation.navigate('DrinkDetail', { drink })}
               style={styles.drinkCardTouchable}
+              accessibilityLabel={`Xem chi tiết ${drink.name}, giá ${drink.price.toLocaleString('vi-VN')} đồng`}
             >
               <BentoCard variant="elevated" padding="sm" style={styles.drinkCard}>
-                <Image source={{ uri: drink.image }} style={styles.drinkImage} />
+                <Image
+                  source={{ uri: drink.image }}
+                  style={styles.drinkImage}
+                  accessibilityLabel={`Hình ảnh ${drink.name}`}
+                />
                 <View style={styles.drinkBody}>
                   <Badge label="SIGNATURE" variant="amber" style={styles.signatureBadge} />
-                  <Text style={styles.drinkName} numberOfLines={1}>
+                  <Text style={styles.drinkName} numberOfLines={2}>
                     {drink.name}
                   </Text>
                   <Text style={styles.drinkPrice}>
@@ -201,11 +211,11 @@ export const HomeView: React.FC<HomeViewProps> = ({ navigation }) => {
             </AnimatedScaleButton>
           ))}
         </ScrollView>
-      </FadeInView>
+      </View>
 
       {/* Personalized Recommendations Section */}
       {recommendations?.personalRecommendations && recommendations.personalRecommendations.length > 0 && (
-        <FadeInView delay={280} style={styles.sectionWrap}>
+        <View style={styles.sectionWrap}>
           <SectionHeader
             title="Gợi Ý Dành Cho Bạn"
             subtitle={recommendations.reason || "Dựa trên thức uống bạn yêu thích & quan tâm"}
@@ -225,10 +235,15 @@ export const HomeView: React.FC<HomeViewProps> = ({ navigation }) => {
                   key={rec.id || idx}
                   onPress={() => navigation.navigate('DrinkDetail', { drink: matched })}
                   style={styles.drinkCardTouchable}
+                  accessibilityLabel={`Xem gợi ý ${matched.name}, giá ${(matched.price || 0).toLocaleString('vi-VN')} đồng`}
                 >
                   <BentoCard variant="amber" padding="sm" style={styles.drinkCard}>
                     {matched.image ? (
-                      <Image source={{ uri: matched.image }} style={styles.drinkImage} />
+                      <Image
+                        source={{ uri: matched.image }}
+                        style={styles.drinkImage}
+                        accessibilityLabel={`Hình ảnh ${matched.name}`}
+                      />
                     ) : (
                       <View style={[styles.drinkImage, { alignItems: 'center', justifyContent: 'center' }]}>
                         <Ionicons name="sparkles" size={28} color={colors.primaryDark} />
@@ -236,7 +251,7 @@ export const HomeView: React.FC<HomeViewProps> = ({ navigation }) => {
                     )}
                     <View style={styles.drinkBody}>
                       <Badge label="GỢI Ý GU BẠN" variant="amber" style={styles.signatureBadge} />
-                      <Text style={styles.drinkName} numberOfLines={1}>
+                      <Text style={styles.drinkName} numberOfLines={2}>
                         {matched.name}
                       </Text>
                       <Text style={styles.drinkPrice}>
@@ -248,13 +263,13 @@ export const HomeView: React.FC<HomeViewProps> = ({ navigation }) => {
               );
             })}
           </ScrollView>
-        </FadeInView>
+        </View>
       )}
 
       {/* Highlights / Features Banner */}
-      <FadeInView delay={300} style={styles.featuresCardWrap}>
+      <View style={styles.featuresCardWrap}>
         <BentoCard variant="subtle" padding="lg">
-          <Text style={styles.featuresHeading}>Tiện Ích Chuẩn Gu Tại Quán</Text>
+          <Text style={styles.featuresHeading} accessibilityRole="header">Tiện Ích Chuẩn Gu Tại Quán</Text>
           <View style={styles.featureItemRow}>
             <View style={styles.featureItem}>
               <Ionicons name="wifi" size={20} color={colors.primaryDark} />
@@ -270,7 +285,7 @@ export const HomeView: React.FC<HomeViewProps> = ({ navigation }) => {
             </View>
           </View>
         </BentoCard>
-      </FadeInView>
+      </View>
     </ScrollView>
   );
 };
@@ -288,16 +303,17 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     marginBottom: spacing.lg,
+    gap: spacing.md,
   },
   greetingBlock: {
     flex: 1,
   },
-  welcomeLabel: {
-    ...typography.overline,
-    color: colors.primaryDark,
-  },
   userName: {
     ...typography.h1,
+  },
+  welcomeSub: {
+    ...typography.bodySmall,
+    color: colors.textSecondary,
     marginTop: 2,
   },
   notificationBtn: {
@@ -333,7 +349,7 @@ const styles = StyleSheet.create({
     ...typography.h1,
     color: colors.textInverse,
     marginTop: spacing.sm,
-    lineHeight: 28,
+    lineHeight: 30,
   },
   heroSubtitle: {
     ...typography.bodySmall,
@@ -343,11 +359,12 @@ const styles = StyleSheet.create({
   },
   heroActionRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: spacing.sm,
   },
   heroReserveBtn: {
     backgroundColor: colors.primary,
-    height: 44,
+    minHeight: 44,
     paddingHorizontal: spacing.lg,
     borderRadius: radius.md,
     flexDirection: 'row',
@@ -356,22 +373,22 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
   },
   heroReserveBtnText: {
-    ...typography.caption,
+    ...typography.bodySmall,
     color: colors.textInverse,
     fontWeight: '700',
   },
   heroMapBtn: {
-    backgroundColor: 'rgba(255, 255, 255, 0.12)',
-    height: 44,
+    backgroundColor: colors.surfaceInverseTranslucent,
+    minHeight: 44,
     paddingHorizontal: spacing.md,
     borderRadius: radius.md,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.2)',
+    borderColor: colors.borderInverse,
   },
   heroMapBtnText: {
-    ...typography.caption,
+    ...typography.bodySmall,
     color: colors.textInverse,
     fontWeight: '600',
   },
@@ -395,7 +412,7 @@ const styles = StyleSheet.create({
     width: 28,
     height: 28,
     borderRadius: 14,
-    backgroundColor: 'rgba(217, 119, 6, 0.15)',
+    backgroundColor: colors.accentHighlight,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -411,10 +428,12 @@ const styles = StyleSheet.create({
   },
   bentoRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: spacing.md,
   },
   bentoHalf: {
     flex: 1,
+    minWidth: 140,
   },
   halfCard: {
     alignItems: 'flex-start',
@@ -470,7 +489,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   drinkPrice: {
-    ...typography.caption,
+    ...typography.bodySmall,
     color: colors.primaryDark,
     fontWeight: '700',
     marginTop: 2,
@@ -484,11 +503,14 @@ const styles = StyleSheet.create({
   },
   featureItemRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'space-between',
+    gap: spacing.sm,
   },
   featureItem: {
     alignItems: 'center',
     gap: spacing.xs,
+    minWidth: 96,
   },
   featureItemText: {
     ...typography.caption,

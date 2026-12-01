@@ -6,15 +6,16 @@ import {
   StyleSheet,
   ActivityIndicator,
   Alert,
-  TouchableOpacity,
   RefreshControl,
-  Dimensions,
   DeviceEventEmitter,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import { colors, radius, spacing, typography, shadows } from '../../theme/designTokens';
+import { useResponsive } from '../../theme/responsive';
+import { AnimatedScaleButton } from '../../components/AnimatedScaleButton';
+import { Badge } from '../../components/Badge';
 import { FadeInView } from '../../components/FadeInView';
 import {
   AdminDashboardPresenter,
@@ -27,27 +28,33 @@ import { UserModel } from '../../models/UserModel';
 import { NEW_BOOKING_EVENT } from '../../components/AdminBookingNotifier';
 import { getApiErrorMessage } from '../../config/axiosClient';
 
-const { width } = Dimensions.get('window');
+const CARD_GAP = 12;
 
-// Tone màu ấm cà phê đồng bộ giao diện gốc của ứng dụng (espresso, amber, white)
 const NAV_ITEMS = [
-  { key: 'AdminBookings',    icon: 'clipboard-outline',  label: 'QL Đặt Bàn',    desc: 'Duyệt & hủy vé' },
-  { key: 'AdminTables',      icon: 'grid-outline',       label: 'QL Bàn',         desc: 'Sơ đồ & thêm bàn' },
-  { key: 'AdminMenu',        icon: 'cafe-outline',       label: 'QL Menu',        desc: 'Thêm món & giá' },
-  { key: 'AdminPromotions',  icon: 'pricetag-outline',   label: 'QL Khuyến Mãi', desc: 'Mã giảm & ưu đãi' },
-  { key: 'AdminUsers',       icon: 'people-outline',     label: 'QL Khách Hàng', desc: 'Tài khoản & điểm' },
-  { key: 'AdminUserTracking',icon: 'analytics-outline',  label: 'QL Tracking',   desc: 'Thống kê & gợi ý', isHighlight: true },
+  { key: 'AdminBookings',     icon: 'clipboard-outline', label: 'Quản Lý Đặt Bàn',    desc: 'Duyệt & hủy vé' },
+  { key: 'AdminTables',       icon: 'grid-outline',      label: 'Quản Lý Bàn',        desc: 'Sơ đồ & thêm bàn' },
+  { key: 'AdminMenu',         icon: 'cafe-outline',      label: 'Quản Lý Thực Đơn',   desc: 'Thêm món & giá' },
+  { key: 'AdminPromotions',   icon: 'pricetag-outline',  label: 'Quản Lý Khuyến Mãi', desc: 'Mã giảm & ưu đãi' },
+  { key: 'AdminUsers',        icon: 'people-outline',    label: 'Quản Lý Khách Hàng', desc: 'Tài khoản & khóa' },
+  { key: 'AdminUserTracking', icon: 'analytics-outline', label: 'Thống Kê Hành Vi',   desc: 'Món xem & đặt nhiều', isHighlight: true },
 ];
 
 export const AdminDashboardView: React.FC<{ navigation: any }> = ({ navigation }) => {
   const dispatch = useAppDispatch();
+  const responsive = useResponsive();
   const [data, setData] = useState<AdminDashboardData | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [processingId, setProcessingId] = useState<number | null>(null);
+
+  const navCols = responsive.gridColumns;
+  const navCardWidth =
+    (responsive.contentWidth - responsive.horizontalPadding * 2 - CARD_GAP * (navCols - 1)) /
+    navCols;
 
   const viewCallbacks: AdminDashboardViewInterface = {
     showLoading: (l) => { if (!refreshing) setLoading(l); },
-    showError: (msg) => Alert.alert('Lỗi', msg),
+    showError: (msg) => Alert.alert('Không thể tải dữ liệu', msg),
     renderDashboard: (d) => { setData(d); setLoading(false); setRefreshing(false); },
   };
 
@@ -59,15 +66,14 @@ export const AdminDashboardView: React.FC<{ navigation: any }> = ({ navigation }
 
   useFocusEffect(useCallback(() => { refreshData(); }, [refreshData]));
 
-  // Có đơn đặt bàn mới -> tự tải lại số liệu
   useEffect(() => {
     const sub = DeviceEventEmitter.addListener(NEW_BOOKING_EVENT, () => refreshData());
     return () => sub.remove();
   }, [refreshData]);
 
   const handleLogout = () => {
-    Alert.alert('Đăng Xuất', 'Bạn muốn đăng xuất quyền Quản trị?', [
-      { text: 'Hủy', style: 'cancel' },
+    Alert.alert('Đăng Xuất Quản Trị', 'Bạn muốn đăng xuất khỏi tài khoản Quản lý?', [
+      { text: 'Giữ đăng nhập', style: 'cancel' },
       {
         text: 'Đăng Xuất',
         style: 'destructive',
@@ -89,12 +95,14 @@ export const AdminDashboardView: React.FC<{ navigation: any }> = ({ navigation }
   if (loading && !data) {
     return (
       <SafeAreaView style={styles.container} edges={['top']}>
-        <View style={styles.header}>
-          <Text style={styles.headerTitle}>Pam Coffee & Tea</Text>
+        <View style={styles.headerShell}>
+          <View style={[styles.headerInner, responsive.pageContainerStyle, { paddingHorizontal: responsive.horizontalPadding }]}>
+            <Text accessibilityRole="header" style={styles.headerTitle}>Pam Coffee & Tea</Text>
+          </View>
         </View>
         <View style={styles.loadingBody}>
           <ActivityIndicator size="large" color={colors.primaryDark} />
-          <Text style={styles.loadingText}>Đang tải dữ liệu...</Text>
+          <Text style={styles.loadingText}>Đang tải dữ liệu quản lý...</Text>
         </View>
       </SafeAreaView>
     );
@@ -103,121 +111,127 @@ export const AdminDashboardView: React.FC<{ navigation: any }> = ({ navigation }
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
       {/* ── Header ── */}
-      <View style={styles.header}>
-        <View style={styles.headerLeft}>
-          <View style={styles.badgeRow}>
-            <Ionicons name="shield-checkmark" size={14} color={colors.primaryDark} />
-            <Text style={styles.roleTitle}>TRUNG TÂM QUẢN LÝ (MANAGER)</Text>
+      <View style={styles.headerShell}>
+        <View style={[styles.headerInner, responsive.pageContainerStyle, { paddingHorizontal: responsive.horizontalPadding }]}>
+          <View style={styles.headerLeft}>
+            <Text accessibilityRole="header" style={styles.headerTitle}>Pam Coffee & Tea</Text>
+            <View style={styles.badgeRow}>
+              <Ionicons name="shield-checkmark" size={14} color={colors.primaryDark} />
+              <Text style={styles.roleSubtitle}>Trung tâm Quản lý</Text>
+            </View>
           </View>
-          <Text style={styles.headerTitle}>Pam Coffee & Tea</Text>
-        </View>
-        <View style={styles.headerActions}>
-          <TouchableOpacity
-            style={styles.bellBtn}
-            onPress={() => navigation.navigate('AdminTables', { initialTab: 'bookings' })}
-          >
-            <Ionicons
-              name={(data?.pendingCount || 0) > 0 ? 'notifications' : 'notifications-outline'}
-              size={20}
-              color={colors.textPrimary}
-            />
-            {(data?.pendingCount || 0) > 0 && (
-              <View style={styles.bellBadge}>
-                <Text style={styles.bellBadgeText}>
-                  {data!.pendingCount > 99 ? '99+' : data!.pendingCount}
-                </Text>
-              </View>
-            )}
-          </TouchableOpacity>
-          <TouchableOpacity style={styles.logoutBtn} onPress={handleLogout}>
-            <Ionicons name="log-out-outline" size={20} color={colors.danger} />
-          </TouchableOpacity>
+          <View style={styles.headerActions}>
+            <AnimatedScaleButton
+              style={styles.bellBtn}
+              accessibilityLabel={`Thông báo đơn chờ duyệt: ${data?.pendingCount || 0} đơn`}
+              onPress={() => navigation.navigate('AdminTables', { initialTab: 'bookings' })}
+            >
+              <Ionicons
+                name={(data?.pendingCount || 0) > 0 ? 'notifications' : 'notifications-outline'}
+                size={20}
+                color={colors.textPrimary}
+              />
+              {(data?.pendingCount || 0) > 0 && (
+                <View style={styles.bellBadge}>
+                  <Text style={styles.bellBadgeText}>
+                    {data!.pendingCount > 99 ? '99+' : data!.pendingCount}
+                  </Text>
+                </View>
+              )}
+            </AnimatedScaleButton>
+            <AnimatedScaleButton
+              style={styles.logoutBtn}
+              accessibilityLabel="Đăng xuất tài khoản quản lý"
+              onPress={handleLogout}
+            >
+              <Ionicons name="log-out-outline" size={20} color={colors.danger} />
+            </AnimatedScaleButton>
+          </View>
         </View>
       </View>
 
       <ScrollView
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={styles.scroll}
+        contentContainerStyle={[
+          styles.scroll,
+          responsive.pageContainerStyle,
+          { paddingHorizontal: responsive.horizontalPadding },
+        ]}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[colors.primaryDark]} tintColor={colors.primaryDark} />}
       >
-        {/* ── BENTO METRICS ── */}
         <FadeInView>
-          {/* Row 1: Doanh thu (Dark Bento) */}
-          <TouchableOpacity
+          {/* Doanh thu ước tính */}
+          <AnimatedScaleButton
             style={styles.revenueCard}
+            accessibilityLabel={`Doanh thu ước tính ${(data?.totalRevenue || 0).toLocaleString('vi-VN')} đồng. Bấm để xem danh sách đơn`}
             onPress={() => navigation.navigate('AdminBookings')}
-            activeOpacity={0.85}
           >
             <View style={styles.revenueLeft}>
               <View style={styles.revenueIconBox}>
                 <Ionicons name="cash-outline" size={22} color={colors.primaryLight} />
               </View>
-              <View>
-                <Text style={styles.revenueLabel}>DOANH THU ƯỚC TÍNH</Text>
+              <View style={{ flex: 1 }}>
                 <Text style={styles.revenueValue}>
                   {(data?.totalRevenue || 0).toLocaleString('vi-VN')} đ
                 </Text>
-                <Text style={styles.revenueSub}>Bấm để xem chi tiết</Text>
+                <Text style={styles.revenueSub}>Doanh thu ước tính • Xem chi tiết đơn</Text>
               </View>
             </View>
             <Ionicons name="chevron-forward" size={18} color={colors.textInverseMuted} />
-          </TouchableOpacity>
+          </AnimatedScaleButton>
 
-          {/* Row 2: 3 ô metric tone màu ấm gốc (Chờ duyệt: Amber, Lấp đầy & Tổng đặt: SurfaceElevated trắng kem) */}
+          {/* 3 ô chỉ số nhanh */}
           <View style={styles.metricsRow}>
-            {/* 1. Đơn chờ duyệt (Amber card) */}
-            <TouchableOpacity
-              style={[styles.metricCard, styles.metricCardAmber]}
-              onPress={() => navigation.navigate('AdminTables', { initialTab: 'bookings' })}
-              activeOpacity={0.85}
-            >
-              <View style={styles.metricCardHeader}>
-                <View style={styles.metricIconWrap}>
+            <View style={{ flex: 1 }}>
+              <AnimatedScaleButton
+                style={[styles.metricCard, styles.metricCardAmber]}
+                accessibilityLabel={`Đơn chờ duyệt: ${data?.pendingCount || 0} đơn`}
+                onPress={() => navigation.navigate('AdminTables', { initialTab: 'bookings' })}
+              >
+                <View style={styles.metricCardHeader}>
                   <Ionicons name="time-outline" size={18} color={colors.primaryDark} />
+                  <Ionicons name="chevron-forward" size={14} color={colors.espresso} />
                 </View>
-                <Ionicons name="chevron-forward" size={14} color={colors.espresso} />
-              </View>
-              <Text style={styles.metricValAmber}>{data?.pendingCount || 0} đơn</Text>
-              <Text style={styles.metricLblAmber}>Đơn chờ duyệt</Text>
-            </TouchableOpacity>
+                <Text style={styles.metricValAmber}>{data?.pendingCount || 0} đơn</Text>
+                <Text style={styles.metricLblAmber}>Chờ duyệt</Text>
+              </AnimatedScaleButton>
+            </View>
 
-            {/* 2. Tỷ lệ lấp đầy */}
-            <TouchableOpacity
-              style={styles.metricCard}
-              onPress={() => navigation.navigate('AdminTables')}
-              activeOpacity={0.85}
-            >
-              <View style={styles.metricCardHeader}>
-                <View style={styles.metricIconWrap}>
+            <View style={{ flex: 1 }}>
+              <AnimatedScaleButton
+                style={styles.metricCard}
+                accessibilityLabel={`Tỷ lệ lấp đầy bàn: ${occupancyRate} phần trăm`}
+                onPress={() => navigation.navigate('AdminTables')}
+              >
+                <View style={styles.metricCardHeader}>
                   <Ionicons name="pie-chart-outline" size={18} color={colors.espresso} />
+                  <Ionicons name="chevron-forward" size={14} color={colors.textMuted} />
                 </View>
-                <Ionicons name="chevron-forward" size={14} color={colors.textMuted} />
-              </View>
-              <Text style={styles.metricValNormal}>{occupancyRate}%</Text>
-              <Text style={styles.metricLblNormal}>Tỷ lệ lấp đầy</Text>
-            </TouchableOpacity>
+                <Text style={styles.metricValNormal}>{occupancyRate}%</Text>
+                <Text style={styles.metricLblNormal}>Tỷ lệ lấp đầy</Text>
+              </AnimatedScaleButton>
+            </View>
 
-            {/* 3. Tổng lượt đặt */}
-            <TouchableOpacity
-              style={styles.metricCard}
-              onPress={() => navigation.navigate('AdminBookings')}
-              activeOpacity={0.85}
-            >
-              <View style={styles.metricCardHeader}>
-                <View style={styles.metricIconWrap}>
+            <View style={{ flex: 1 }}>
+              <AnimatedScaleButton
+                style={styles.metricCard}
+                accessibilityLabel={`Tổng lượt đặt bàn: ${data?.totalReservations || 0} lượt`}
+                onPress={() => navigation.navigate('AdminBookings')}
+              >
+                <View style={styles.metricCardHeader}>
                   <Ionicons name="calendar-outline" size={18} color={colors.espresso} />
+                  <Ionicons name="chevron-forward" size={14} color={colors.textMuted} />
                 </View>
-                <Ionicons name="chevron-forward" size={14} color={colors.textMuted} />
-              </View>
-              <Text style={styles.metricValNormal}>{data?.totalReservations || 0} lượt</Text>
-              <Text style={styles.metricLblNormal}>Tổng lượt đặt</Text>
-            </TouchableOpacity>
+                <Text style={styles.metricValNormal}>{data?.totalReservations || 0} lượt</Text>
+                <Text style={styles.metricLblNormal}>Tổng lượt đặt</Text>
+              </AnimatedScaleButton>
+            </View>
           </View>
 
-          {/* Thanh trạng thái bàn trống tinh gọn */}
+          {/* Thanh trạng thái bàn trống */}
           <View style={styles.availBar}>
             <View style={styles.availBarLeft}>
-              <Ionicons name="grid-outline" size={15} color={colors.textSecondary} />
+              <Ionicons name="grid-outline" size={16} color={colors.textSecondary} />
               <Text style={styles.availBarText}>
                 Bàn trống: <Text style={styles.availBarHighlight}>{data?.availableTables || 0}</Text>/{data?.totalTables || 0} bàn
               </Text>
@@ -233,59 +247,68 @@ export const AdminDashboardView: React.FC<{ navigation: any }> = ({ navigation }
           </View>
         </FadeInView>
 
-        {/* ── Phân Hệ Quản Lý (Lưới thẻ hiện đại, tone màu cà phê chuẩn) ── */}
-        <FadeInView delay={80} style={styles.section}>
+        {/* ── Phân Hệ Quản Lý ── */}
+        <View style={styles.section}>
           <View style={styles.sectionHeader}>
-            <Text style={styles.sectionTitle}>Phân Hệ Quản Lý</Text>
-            <Text style={styles.sectionSub}>Chọn khu vực cần xử lý và cập nhật dữ liệu</Text>
+            <View style={{ flex: 1 }}>
+              <Text accessibilityRole="header" style={styles.sectionTitle}>Phân Hệ Quản Lý</Text>
+              <Text style={styles.sectionSub}>Chọn khu vực cần xử lý và cập nhật dữ liệu</Text>
+            </View>
           </View>
 
           <View style={styles.navGrid}>
             {NAV_ITEMS.map((item) => (
-              <TouchableOpacity
-                key={item.key}
-                style={[
-                  styles.navCard,
-                  item.isHighlight && styles.navCardHighlight,
-                ]}
-                onPress={() => navigation.navigate(item.key)}
-                activeOpacity={0.8}
-              >
-                <View style={[styles.navIconBox, item.isHighlight && styles.navIconBoxHighlight]}>
-                  <Ionicons
-                    name={item.icon as any}
-                    size={24}
-                    color={item.isHighlight ? colors.primaryDark : colors.primary}
-                  />
-                </View>
-                <Text style={styles.navLabel}>{item.label}</Text>
-                <Text style={styles.navDesc}>{item.desc}</Text>
-                <View style={styles.navArrow}>
-                  <Ionicons name="chevron-forward" size={14} color={colors.textMuted} />
-                </View>
-              </TouchableOpacity>
+              <View key={item.key} style={{ width: navCardWidth }}>
+                <AnimatedScaleButton
+                  style={[
+                    styles.navCard,
+                    item.isHighlight && styles.navCardHighlight,
+                  ]}
+                  accessibilityLabel={`${item.label}: ${item.desc}`}
+                  onPress={() => navigation.navigate(item.key)}
+                >
+                  <View style={[styles.navIconBox, item.isHighlight && styles.navIconBoxHighlight]}>
+                    <Ionicons
+                      name={item.icon as any}
+                      size={24}
+                      color={item.isHighlight ? colors.primaryDark : colors.primary}
+                    />
+                  </View>
+                  <Text style={styles.navLabel}>{item.label}</Text>
+                  <Text style={styles.navDesc}>{item.desc}</Text>
+                  <View style={styles.navArrow}>
+                    <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
+                  </View>
+                </AnimatedScaleButton>
+              </View>
             ))}
           </View>
-        </FadeInView>
+        </View>
 
         {/* ── Đơn Đặt Bàn Mới Nhất ── */}
-        <FadeInView delay={160} style={styles.section}>
+        <View style={styles.section}>
           <View style={styles.sectionHeader}>
-            <Text style={styles.sectionTitle}>Đơn Đặt Bàn Mới Nhất</Text>
-            <TouchableOpacity onPress={() => navigation.navigate('AdminTables', { initialTab: 'bookings' })}>
+            <Text accessibilityRole="header" style={styles.sectionTitle}>Đơn Đặt Bàn Mới Nhất</Text>
+            <AnimatedScaleButton
+              accessibilityLabel="Xem tất cả đơn đặt bàn"
+              onPress={() => navigation.navigate('AdminTables', { initialTab: 'bookings' })}
+              style={styles.seeAllBtn}
+            >
               <Text style={styles.seeAllText}>Xem tất cả</Text>
-            </TouchableOpacity>
+            </AnimatedScaleButton>
           </View>
 
           {!data?.recentReservations || data.recentReservations.length === 0 ? (
             <View style={styles.emptyBox}>
               <Ionicons name="calendar-outline" size={36} color={colors.textMuted} />
-              <Text style={styles.emptyText}>Chưa có đơn đặt bàn nào</Text>
+              <Text style={styles.emptyTitle}>Chưa có đơn đặt bàn nào</Text>
+              <Text style={styles.emptyText}>Đơn mới của khách sẽ tự động xuất hiện tại đây.</Text>
             </View>
           ) : (
             data.recentReservations.map((res) => {
               const isConfirmed = res.status === 'CONFIRMED' || res.status === 'COMPLETED';
               const isPending = res.status === 'PENDING';
+              const isBusy = processingId === res.id;
 
               return (
                 <View key={res.id} style={styles.resCard}>
@@ -301,74 +324,69 @@ export const AdminDashboardView: React.FC<{ navigation: any }> = ({ navigation }
                         Bàn {res.tableNumber} • {res.reservationDate} lúc {res.reservationTime}
                       </Text>
                     </View>
-                    <View
-                      style={[
-                        styles.resBadge,
-                        isConfirmed
-                          ? styles.badgeSuccess
-                          : isPending
-                          ? styles.badgeWarning
-                          : styles.badgeDanger,
-                      ]}
-                    >
-                      <Text
-                        style={[
-                          styles.resBadgeText,
-                          isConfirmed
-                            ? styles.badgeTextSuccess
-                            : isPending
-                            ? styles.badgeTextWarning
-                            : styles.badgeTextDanger,
-                        ]}
-                      >
-                        {res.status === 'COMPLETED' ? 'Đã đến' : isConfirmed ? 'Đã duyệt' : isPending ? 'Chờ duyệt' : 'Đã hủy'}
-                      </Text>
-                    </View>
+                    <Badge
+                      label={res.status === 'COMPLETED' ? 'Khách đã đến' : isConfirmed ? 'Đã duyệt' : isPending ? 'Chờ duyệt' : 'Đã hủy'}
+                      variant={isConfirmed ? 'success' : isPending ? 'warning' : 'danger'}
+                    />
                   </View>
 
                   {isPending && (
                     <View style={styles.resActions}>
-                      <TouchableOpacity
-                        style={styles.approveBtn}
-                        onPress={async () => {
-                          try {
-                            await presenter.approveReservation(res.id);
-                          } catch (err) {
-                            Alert.alert('Lỗi', getApiErrorMessage(err, 'Không thể duyệt đơn.'));
-                          }
-                        }}
-                      >
-                        <Ionicons name="checkmark" size={15} color={colors.textInverse} />
-                        <Text style={styles.approveBtnText}>Duyệt Ngay</Text>
-                      </TouchableOpacity>
-                      <TouchableOpacity
-                        style={styles.rejectBtn}
-                        onPress={() =>
-                          Alert.alert('Xác nhận', 'Từ chối đơn đặt bàn này?', [
-                            { text: 'Hủy', style: 'cancel' },
-                            {
-                              text: 'Từ chối',
-                              style: 'destructive',
-                              onPress: async () => {
-                                try {
-                                  await presenter.rejectReservation(res.id);
-                                } catch (err) {
-                                  Alert.alert('Lỗi', getApiErrorMessage(err, 'Không thể từ chối đơn.'));
-                                }
-                              },
-                            },
-                          ])
-                        }
-                      >
-                        <Text style={styles.rejectBtnText}>Từ Chối</Text>
-                      </TouchableOpacity>
+                      {isBusy ? (
+                        <ActivityIndicator style={{ flex: 1, minHeight: 44 }} color={colors.primaryDark} />
+                      ) : (
+                        <>
+                          <AnimatedScaleButton
+                            style={styles.approveBtn}
+                            accessibilityLabel={`Duyệt đơn đặt bàn của ${res.customerName}`}
+                            onPress={async () => {
+                              setProcessingId(res.id);
+                              try {
+                                await presenter.approveReservation(res.id);
+                              } catch (err) {
+                                Alert.alert('Không thể duyệt đơn', getApiErrorMessage(err, 'Vui lòng thử lại.'));
+                              } finally {
+                                setProcessingId(null);
+                              }
+                            }}
+                          >
+                            <Ionicons name="checkmark-circle-outline" size={18} color={colors.textInverse} />
+                            <Text style={styles.approveBtnText}>Phê Duyệt</Text>
+                          </AnimatedScaleButton>
+                          <AnimatedScaleButton
+                            style={styles.rejectBtn}
+                            accessibilityLabel={`Từ chối đơn đặt bàn của ${res.customerName}`}
+                            onPress={() =>
+                              Alert.alert('Từ chối đơn đặt bàn', `Từ chối đơn của ${res.customerName}?`, [
+                                { text: 'Giữ lại', style: 'cancel' },
+                                {
+                                  text: 'Từ Chối Đơn',
+                                  style: 'destructive',
+                                  onPress: async () => {
+                                    setProcessingId(res.id);
+                                    try {
+                                      await presenter.rejectReservation(res.id);
+                                    } catch (err) {
+                                      Alert.alert('Không thể từ chối', getApiErrorMessage(err, 'Vui lòng thử lại.'));
+                                    } finally {
+                                      setProcessingId(null);
+                                    }
+                                  },
+                                },
+                              ])
+                            }
+                          >
+                            <Text style={styles.rejectBtnText}>Từ Chối</Text>
+                          </AnimatedScaleButton>
+                        </>
+                      )}
                     </View>
                   )}
                 </View>
               );
             })
           )}
-        </FadeInView>
+        </View>
 
         <View style={{ height: 40 }} />
       </ScrollView>
@@ -376,33 +394,29 @@ export const AdminDashboardView: React.FC<{ navigation: any }> = ({ navigation }
   );
 };
 
-const CARD_GAP = 12;
-const CARD_WIDTH = (width - spacing.lg * 2 - CARD_GAP) / 2;
-
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: colors.background, // Nền kem ấm tự nhiên
+    backgroundColor: colors.background,
   },
-
-  // ── Header ──
-  header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: spacing.lg,
-    paddingTop: spacing.sm,
-    paddingBottom: spacing.md,
+  headerShell: {
     backgroundColor: colors.surface,
     borderBottomWidth: 1,
     borderBottomColor: colors.border,
     ...shadows.soft,
   },
-  headerLeft: { gap: 2 },
-  badgeRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  roleTitle: {
-    ...typography.overline,
-    fontSize: 10,
+  headerInner: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingTop: spacing.sm,
+    paddingBottom: spacing.md,
+  },
+  headerLeft: { flex: 1, gap: 2, marginRight: spacing.sm },
+  badgeRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 2 },
+  roleSubtitle: {
+    ...typography.caption,
+    fontWeight: '700',
     color: colors.primaryDark,
   },
   headerTitle: {
@@ -411,8 +425,8 @@ const styles = StyleSheet.create({
   },
   headerActions: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   bellBtn: {
-    width: 36,
-    height: 36,
+    width: 44,
+    height: 44,
     borderRadius: radius.md,
     backgroundColor: colors.surfaceSubtle,
     borderWidth: 1,
@@ -422,37 +436,33 @@ const styles = StyleSheet.create({
   },
   bellBadge: {
     position: 'absolute',
-    top: -5,
-    right: -5,
-    minWidth: 18,
-    height: 18,
+    top: -4,
+    right: -4,
+    minWidth: 20,
+    height: 20,
     paddingHorizontal: 4,
-    borderRadius: 9,
+    borderRadius: 10,
     backgroundColor: colors.danger,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1.5,
     borderColor: colors.surface,
   },
-  bellBadgeText: { color: '#fff', fontSize: 10, fontWeight: '800' },
+  bellBadgeText: { color: colors.textInverse, fontSize: 11, fontWeight: '800' },
   logoutBtn: {
-    width: 36,
-    height: 36,
+    width: 44,
+    height: 44,
     borderRadius: radius.md,
     backgroundColor: colors.dangerSubtle,
     alignItems: 'center',
     justifyContent: 'center',
   },
-
   scroll: {
-    paddingHorizontal: spacing.lg,
     paddingTop: spacing.lg,
     paddingBottom: 48,
   },
   loadingBody: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing.md },
   loadingText: { ...typography.body, color: colors.textMuted },
-
-  // ── Bento Revenue Card (Espresso tối sang trọng gốc) ──
   revenueCard: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -463,53 +473,43 @@ const styles = StyleSheet.create({
     marginBottom: spacing.md,
     ...shadows.medium,
   },
-  revenueLeft: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  revenueLeft: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, flex: 1 },
   revenueIconBox: {
-    width: 46,
-    height: 46,
+    width: 48,
+    height: 48,
     borderRadius: radius.lg,
-    backgroundColor: 'rgba(255,255,255,0.12)',
+    backgroundColor: colors.surfaceInverseTranslucent,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  revenueLabel: {
-    ...typography.overline,
-    fontSize: 10,
-    color: colors.textInverseMuted,
-    letterSpacing: 0.8,
-  },
   revenueValue: {
-    ...typography.h2,
-    fontSize: 22,
+    ...typography.h1,
+    fontSize: 24,
     color: colors.textInverse,
-    marginTop: 2,
   },
   revenueSub: {
     ...typography.caption,
-    color: colors.primaryLight,
+    color: colors.textInverseMuted,
     marginTop: 2,
-    fontSize: 11,
     fontWeight: '600',
   },
-
-  // ── Metrics Row ──
   metricsRow: {
     flexDirection: 'row',
-    gap: 8,
+    gap: spacing.sm,
     marginBottom: spacing.md,
   },
   metricCard: {
-    flex: 1,
     borderRadius: radius.lg,
     backgroundColor: colors.surface,
     padding: spacing.md,
+    minHeight: 96,
     borderWidth: 1,
     borderColor: colors.border,
     ...shadows.soft,
   },
   metricCardAmber: {
-    backgroundColor: colors.warningSubtle, // #FEF3C7
-    borderColor: 'rgba(217, 119, 6, 0.25)',
+    backgroundColor: colors.warningSubtle,
+    borderColor: colors.borderStrong,
   },
   metricCardHeader: {
     flexDirection: 'row',
@@ -517,42 +517,29 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: spacing.xs,
   },
-  metricIconWrap: {
-    width: 28,
-    height: 28,
-    borderRadius: radius.sm,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   metricValAmber: {
     ...typography.h3,
-    fontSize: 16,
     fontWeight: '800',
     color: colors.espresso,
     marginTop: 2,
   },
   metricLblAmber: {
     ...typography.caption,
-    fontSize: 11,
     color: colors.primaryDark,
     fontWeight: '700',
     marginTop: 2,
   },
   metricValNormal: {
     ...typography.h3,
-    fontSize: 16,
     fontWeight: '800',
     color: colors.textPrimary,
     marginTop: 2,
   },
   metricLblNormal: {
     ...typography.caption,
-    fontSize: 11,
-    color: colors.textMuted,
+    color: colors.textSecondary,
     marginTop: 2,
   },
-
-  // ── Availability Bar ──
   availBar: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -560,51 +547,48 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
     borderRadius: radius.lg,
     paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
+    paddingVertical: spacing.md,
     borderWidth: 1,
     borderColor: colors.border,
-    marginBottom: spacing.xl,
+    marginBottom: spacing.xxl,
     ...shadows.soft,
   },
-  availBarLeft: { flexDirection: 'row', alignItems: 'center', gap: 6, minWidth: 140 },
+  availBarLeft: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   availBarText: { ...typography.caption, color: colors.textSecondary, fontWeight: '600' },
   availBarHighlight: { color: colors.success, fontWeight: '800' },
   progressTrack: {
     flex: 1,
-    height: 6,
+    height: 8,
     backgroundColor: colors.surfaceSubtle,
-    borderRadius: 3,
+    borderRadius: 4,
     overflow: 'hidden',
   },
   progressFill: {
-    height: 6,
-    borderRadius: 3,
+    height: 8,
+    borderRadius: 4,
     backgroundColor: colors.primaryDark,
   },
-
-  // ── Section ──
-  section: { marginBottom: spacing.xl },
+  section: { marginBottom: spacing.xxl },
   sectionHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'flex-end',
+    alignItems: 'center',
     marginBottom: spacing.md,
   },
-  sectionTitle: { ...typography.h3, fontSize: 17, fontWeight: '800' },
-  sectionSub: { ...typography.caption, color: colors.textMuted, marginTop: 2 },
+  sectionTitle: { ...typography.h2, fontWeight: '800' },
+  sectionSub: { ...typography.bodySmall, color: colors.textSecondary, marginTop: 2 },
+  seeAllBtn: { paddingHorizontal: spacing.sm },
   seeAllText: { ...typography.caption, fontWeight: '700', color: colors.primaryDark },
-
-  // ── Nav Grid (2 Cột căn lề chuẩn chuẩn responsive) ──
   navGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: CARD_GAP,
   },
   navCard: {
-    width: CARD_WIDTH,
     backgroundColor: colors.surface,
     borderRadius: radius.xl,
     padding: spacing.md,
+    minHeight: 124,
     borderWidth: 1,
     borderColor: colors.border,
     position: 'relative',
@@ -612,7 +596,7 @@ const styles = StyleSheet.create({
   },
   navCardHighlight: {
     backgroundColor: colors.warningSubtle,
-    borderColor: 'rgba(217, 119, 6, 0.25)',
+    borderColor: colors.borderStrong,
   },
   navIconBox: {
     width: 44,
@@ -621,10 +605,10 @@ const styles = StyleSheet.create({
     backgroundColor: colors.primarySubtle,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: spacing.xs,
+    marginBottom: spacing.sm,
   },
   navIconBoxHighlight: {
-    backgroundColor: '#FDE68A',
+    backgroundColor: colors.accentHighlight,
   },
   navLabel: {
     ...typography.bodyLarge,
@@ -633,17 +617,14 @@ const styles = StyleSheet.create({
   },
   navDesc: {
     ...typography.caption,
-    color: colors.textMuted,
+    color: colors.textSecondary,
     marginTop: 2,
-    fontSize: 11,
   },
   navArrow: {
     position: 'absolute',
     top: spacing.md,
     right: spacing.md,
   },
-
-  // ── Recent Reservations Card ──
   resCard: {
     backgroundColor: colors.surface,
     borderRadius: radius.lg,
@@ -655,9 +636,9 @@ const styles = StyleSheet.create({
   },
   resCardTop: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   resAvatar: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     backgroundColor: colors.espresso,
     alignItems: 'center',
     justifyContent: 'center',
@@ -666,19 +647,10 @@ const styles = StyleSheet.create({
   resInfo: { flex: 1 },
   resCustName: { ...typography.bodyLarge, fontWeight: '700' },
   resMeta: { ...typography.caption, color: colors.textSecondary, marginTop: 2 },
-  resBadge: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: radius.full },
-  badgeSuccess: { backgroundColor: colors.successSubtle },
-  badgeWarning: { backgroundColor: colors.warningSubtle },
-  badgeDanger: { backgroundColor: colors.dangerSubtle },
-  resBadgeText: { ...typography.caption, fontSize: 11, fontWeight: '700' },
-  badgeTextSuccess: { color: colors.success },
-  badgeTextWarning: { color: colors.warning },
-  badgeTextDanger: { color: colors.danger },
-
   resActions: {
     flexDirection: 'row',
     gap: spacing.sm,
-    marginTop: spacing.sm,
+    marginTop: spacing.md,
     paddingTop: spacing.sm,
     borderTopWidth: 1,
     borderTopColor: colors.border,
@@ -688,33 +660,33 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 4,
-    height: 36,
-    borderRadius: radius.sm,
+    gap: 6,
+    minHeight: 44,
+    borderRadius: radius.md,
     backgroundColor: colors.success,
   },
   approveBtnText: { ...typography.caption, color: colors.textInverse, fontWeight: '700' },
   rejectBtn: {
     flex: 1,
-    height: 36,
-    borderRadius: radius.sm,
+    minHeight: 44,
+    borderRadius: radius.md,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: colors.dangerSubtle,
   },
   rejectBtnText: { ...typography.caption, color: colors.danger, fontWeight: '700' },
-
-  // Empty
   emptyBox: {
     alignItems: 'center',
-    paddingVertical: spacing.xl,
+    paddingVertical: spacing.xxl,
+    paddingHorizontal: spacing.lg,
     backgroundColor: colors.surface,
     borderRadius: radius.lg,
-    gap: spacing.sm,
+    gap: spacing.xs,
     borderWidth: 1,
     borderColor: colors.border,
   },
-  emptyText: { ...typography.body, color: colors.textMuted },
+  emptyTitle: { ...typography.bodyLarge, fontWeight: '700', marginTop: spacing.xs },
+  emptyText: { ...typography.bodySmall, color: colors.textMuted, textAlign: 'center' },
 });
 
 export default AdminDashboardView;

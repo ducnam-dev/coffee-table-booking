@@ -8,8 +8,8 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, radius, spacing, typography } from '../../theme/designTokens';
+import { useResponsive } from '../../theme/responsive';
 import { AnimatedScaleButton } from '../../components/AnimatedScaleButton';
-import { FadeInView } from '../../components/FadeInView';
 import { BentoCard } from '../../components/BentoCard';
 import { Badge } from '../../components/Badge';
 
@@ -46,26 +46,37 @@ const NOTIFICATIONS = [
 
 export const NotificationsView: React.FC<NotificationsViewProps> = ({ navigation }) => {
   const insets = useSafeAreaInsets();
+  const responsive = useResponsive();
 
   return (
     <View style={[styles.container, { paddingTop: Math.max(insets.top, 16) + spacing.xs }]}>
-      <View style={styles.header}>
-        <AnimatedScaleButton onPress={() => navigation.goBack()} style={styles.backBtn}>
-          <Ionicons name="arrow-back" size={22} color={colors.textPrimary} />
-        </AnimatedScaleButton>
-        <Text style={styles.headerTitle}>Thông Báo & Khuyến Mãi</Text>
-        <View style={{ width: 44 }} />
+      <View style={styles.headerOuter}>
+        <View style={[styles.header, { paddingHorizontal: responsive.horizontalPadding }, responsive.pageContainerStyle]}>
+          <AnimatedScaleButton
+            onPress={() => navigation.goBack()}
+            style={styles.backBtn}
+            accessibilityLabel="Quay lại"
+          >
+            <Ionicons name="arrow-back" size={22} color={colors.textPrimary} />
+          </AnimatedScaleButton>
+          <Text style={styles.headerTitle} accessibilityRole="header">Thông Báo & Khuyến Mãi</Text>
+          <View style={{ width: 44 }} />
+        </View>
       </View>
 
       <ScrollView
         contentContainerStyle={[
           styles.scroll,
-          { paddingBottom: Math.max(insets.bottom, 20) + 30 },
+          {
+            paddingHorizontal: responsive.horizontalPadding,
+            paddingBottom: Math.max(insets.bottom, 20) + 30,
+          },
+          responsive.pageContainerStyle,
         ]}
         showsVerticalScrollIndicator={false}
       >
-        {NOTIFICATIONS.map((item, idx) => (
-          <FadeInView key={item.id} delay={idx * 60} style={styles.itemWrap}>
+        {NOTIFICATIONS.map((item) => (
+          <View key={item.id} style={styles.itemWrap}>
             <BentoCard
               variant={item.isRead ? 'elevated' : 'amber'}
               padding="md"
@@ -78,13 +89,13 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({ navigation
                       item.type === 'promo'
                         ? 'gift-outline'
                         : item.type === 'booking'
-                        ? 'checkmark-circle-outline'
-                        : 'newspaper-outline'
+                          ? 'checkmark-circle-outline'
+                          : 'newspaper-outline'
                     }
                     size={20}
                     color={colors.primaryDark}
                   />
-                  <Text style={styles.itemTitle} numberOfLines={1}>
+                  <Text style={styles.itemTitle}>
                     {item.title}
                   </Text>
                 </View>
@@ -94,7 +105,7 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({ navigation
               <Text style={styles.message}>{item.message}</Text>
               <Text style={styles.time}>{item.time}</Text>
             </BentoCard>
-          </FadeInView>
+          </View>
         ))}
       </ScrollView>
     </View>
@@ -106,16 +117,17 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: colors.background,
   },
+  headerOuter: {
+    backgroundColor: colors.surface,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+  },
   header: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: spacing.lg,
     paddingTop: spacing.sm,
     paddingBottom: spacing.sm,
-    backgroundColor: colors.surface,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border,
   },
   backBtn: {
     width: 44,
@@ -128,7 +140,7 @@ const styles = StyleSheet.create({
     ...typography.h2,
   },
   scroll: {
-    padding: spacing.xl,
+    paddingVertical: spacing.xl,
     paddingBottom: spacing.xxxl,
   },
   itemWrap: {
@@ -140,12 +152,12 @@ const styles = StyleSheet.create({
   cardTop: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     marginBottom: spacing.xs,
   },
   titleRow: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     gap: spacing.xs,
     flex: 1,
     marginRight: spacing.sm,
@@ -153,10 +165,11 @@ const styles = StyleSheet.create({
   itemTitle: {
     ...typography.bodyLarge,
     fontWeight: '700',
+    flex: 1,
   },
   message: {
     ...typography.body,
-    lineHeight: 20,
+    lineHeight: 22,
     marginTop: 2,
   },
   time: {

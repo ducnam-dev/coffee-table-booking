@@ -11,8 +11,8 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { colors, radius, spacing, typography } from '../../theme/designTokens';
+import { useResponsive } from '../../theme/responsive';
 import { AnimatedScaleButton } from '../../components/AnimatedScaleButton';
-import { FadeInView } from '../../components/FadeInView';
 import { BentoCard } from '../../components/BentoCard';
 import { Badge } from '../../components/Badge';
 import { useFocusEffect } from '@react-navigation/native';
@@ -21,6 +21,7 @@ import { UserModel } from '../../models/UserModel';
 import { getApiErrorMessage, isOfflineError } from '../../config/axiosClient';
 
 export const AdminUsersView: React.FC<{ navigation: any }> = ({ navigation }) => {
+  const responsive = useResponsive();
   const [users, setUsers] = useState<User[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -75,16 +76,32 @@ export const AdminUsersView: React.FC<{ navigation: any }> = ({ navigation }) =>
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
-      <View style={styles.header}>
-        <AnimatedScaleButton onPress={() => navigation.goBack()} style={styles.backBtn}>
-          <Ionicons name="arrow-back" size={22} color={colors.textPrimary} />
-        </AnimatedScaleButton>
-        <Text style={styles.headerTitle}>Quản Lý Khách Hàng</Text>
-        <View style={{ width: 44 }} />
+      <View style={styles.headerOuter}>
+        <View style={[styles.header, responsive.pageContainerStyle]}>
+          <AnimatedScaleButton
+            onPress={() => navigation.goBack()}
+            style={styles.backBtn}
+            accessibilityLabel="Quay lại"
+          >
+            <Ionicons name="arrow-back" size={22} color={colors.textPrimary} />
+          </AnimatedScaleButton>
+          <Text style={styles.headerTitle} accessibilityRole="header">Quản Lý Khách Hàng</Text>
+          <AnimatedScaleButton
+            onPress={() => loadUsers(true)}
+            style={styles.backBtn}
+            accessibilityLabel="Làm mới danh sách tài khoản"
+          >
+            <Ionicons name="refresh" size={20} color={colors.textPrimary} />
+          </AnimatedScaleButton>
+        </View>
       </View>
 
       <ScrollView
-        contentContainerStyle={styles.scroll}
+        contentContainerStyle={[
+          styles.scroll,
+          { paddingHorizontal: responsive.horizontalPadding },
+          responsive.pageContainerStyle,
+        ]}
         showsVerticalScrollIndicator={false}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => loadUsers(true)} colors={[colors.primary]} />}
       >
@@ -100,8 +117,8 @@ export const AdminUsersView: React.FC<{ navigation: any }> = ({ navigation }) =>
             <Ionicons name="people-outline" size={44} color={colors.textMuted} />
             <Text style={styles.emptyText}>Chưa có tài khoản nào</Text>
           </View>
-        ) : users.map((u, i) => (
-          <FadeInView key={u.id} delay={i * 30} style={styles.cardWrap}>
+        ) : users.map((u) => (
+          <View key={u.id} style={styles.cardWrap}>
             <BentoCard variant="elevated" padding="md">
               <View style={styles.rowBetween}>
                 <View style={styles.userRow}>
@@ -131,6 +148,7 @@ export const AdminUsersView: React.FC<{ navigation: any }> = ({ navigation }) =>
                 ) : (
                   <AnimatedScaleButton
                     onPress={() => toggleUserStatus(u)}
+                    accessibilityLabel={`${u.isActive ? 'Khóa tài khoản' : 'Mở khóa tài khoản'} ${u.username}`}
                     style={[
                       styles.actionBtn,
                       { backgroundColor: u.isActive ? colors.dangerSubtle : colors.successSubtle },
@@ -148,7 +166,7 @@ export const AdminUsersView: React.FC<{ navigation: any }> = ({ navigation }) =>
                 ))}
               </View>
             </BentoCard>
-          </FadeInView>
+          </View>
         ))}
       </ScrollView>
     </SafeAreaView>
@@ -157,6 +175,11 @@ export const AdminUsersView: React.FC<{ navigation: any }> = ({ navigation }) =>
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.background },
+  headerOuter: {
+    backgroundColor: colors.surface,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+  },
   header: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -164,13 +187,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.sm,
     paddingBottom: spacing.sm,
-    backgroundColor: colors.surface,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border,
   },
   backBtn: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   headerTitle: { ...typography.h2 },
-  scroll: { padding: spacing.lg, paddingBottom: 60 },
+  scroll: { paddingVertical: spacing.lg, paddingBottom: 60 },
   cardWrap: { marginBottom: spacing.md },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   userRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, flex: 1, marginRight: spacing.sm },
@@ -195,15 +215,17 @@ const styles = StyleSheet.create({
     paddingTop: spacing.sm,
     borderTopWidth: 1,
     borderTopColor: colors.border,
+    gap: spacing.sm,
+    flexWrap: 'wrap',
   },
   actionBtn: {
-    height: 32,
+    minHeight: 44,
     paddingHorizontal: spacing.md,
     borderRadius: radius.sm,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  actionText: { ...typography.caption, fontWeight: '700' },
+  actionText: { ...typography.bodySmall, fontWeight: '700' },
 });
 
 export default AdminUsersView;

@@ -83,6 +83,7 @@ export interface Reservation {
 
 export interface AICoffeeRecommendation {
   recommendedDrinks: Array<{
+    id?: number;
     name: string;
     reason: string;
     flavorNotes: string[];
@@ -91,6 +92,7 @@ export interface AICoffeeRecommendation {
   }>;
   moodAnalysis: string;
   baristaTip: string;
+  recommendedTable?: Partial<CoffeeTable>;
 }
 
 export interface Promotion {

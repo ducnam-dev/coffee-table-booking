@@ -9,9 +9,9 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, radius, spacing, typography, shadows } from '../../theme/designTokens';
+import { useResponsive } from '../../theme/responsive';
 import { AnimatedScaleButton } from '../../components/AnimatedScaleButton';
 import { FadeInView } from '../../components/FadeInView';
-import { BentoCard } from '../../components/BentoCard';
 import { Badge, BadgeVariant } from '../../components/Badge';
 import { Reservation, ReservationStatus } from '../../types';
 
@@ -23,6 +23,7 @@ interface BookingDetailViewProps {
 export const BookingDetailView: React.FC<BookingDetailViewProps> = ({ route, navigation }) => {
   const { booking } = route.params;
   const insets = useSafeAreaInsets();
+  const responsive = useResponsive();
 
   const getStatusBadge = (status: ReservationStatus): { label: string; variant: BadgeVariant } => {
     switch (status) {
@@ -42,18 +43,25 @@ export const BookingDetailView: React.FC<BookingDetailViewProps> = ({ route, nav
   return (
     <View style={[styles.container, { paddingTop: Math.max(insets.top, 16) + spacing.xs }]}>
       {/* Header */}
-      <View style={styles.header}>
-        <AnimatedScaleButton onPress={() => navigation.goBack()} style={styles.backBtn}>
-          <Ionicons name="arrow-back" size={22} color={colors.textPrimary} />
-        </AnimatedScaleButton>
-        <Text style={styles.headerTitle}>Chi Tiết Vé Đặt Bàn</Text>
-        <View style={{ width: 44 }} />
+      <View style={styles.headerOuter}>
+        <View style={[styles.header, { paddingHorizontal: responsive.horizontalPadding }, responsive.pageContainerStyle]}>
+          <AnimatedScaleButton
+            onPress={() => navigation.goBack()}
+            style={styles.backBtn}
+            accessibilityLabel="Quay lại"
+          >
+            <Ionicons name="arrow-back" size={22} color={colors.textPrimary} />
+          </AnimatedScaleButton>
+          <Text style={styles.headerTitle} accessibilityRole="header">Chi Tiết Vé Đặt Bàn</Text>
+          <View style={{ width: 44 }} />
+        </View>
       </View>
 
       <ScrollView
         contentContainerStyle={[
           styles.scroll,
-          { paddingBottom: Math.max(insets.bottom, 20) + 30 },
+          { paddingHorizontal: responsive.horizontalPadding, paddingBottom: Math.max(insets.bottom, 20) + 30 },
+          responsive.pageContainerStyle,
         ]}
         showsVerticalScrollIndicator={false}
       >
@@ -61,8 +69,8 @@ export const BookingDetailView: React.FC<BookingDetailViewProps> = ({ route, nav
         <FadeInView style={styles.ticketCard}>
           <View style={styles.ticketHeader}>
             <View style={styles.ticketTitleCol}>
-              <Text style={styles.brandName}>PAM COFFEE & TEA</Text>
-              <Text style={styles.ticketSub} numberOfLines={1}>Phiếu Giữ Chỗ</Text>
+              <Text style={styles.ticketSub} accessibilityRole="header">Phiếu Giữ Chỗ</Text>
+              <Text style={styles.brandName}>Pam Coffee & Tea</Text>
             </View>
             <View style={styles.statusBadgeWrap}>
               <Badge label={statusBadge.label} variant={statusBadge.variant} style={styles.statusBadge} />
@@ -78,7 +86,7 @@ export const BookingDetailView: React.FC<BookingDetailViewProps> = ({ route, nav
 
           {/* Ticket Body */}
           <View style={styles.ticketBody}>
-            <View style={styles.qrBox}>
+            <View style={styles.qrBox} accessibilityLabel={`Mã check-in ${booking.qrCode || `PAM-RES-${booking.id}`}`}>
               <Ionicons name="qr-code" size={140} color={colors.espresso} />
               <Text style={styles.qrCodeText}>{booking.qrCode || `PAM-RES-${booking.id}`}</Text>
               <Text style={styles.qrHint}>Đưa mã này cho thu ngân khi đến quán để check-in</Text>
@@ -130,7 +138,7 @@ export const BookingDetailView: React.FC<BookingDetailViewProps> = ({ route, nav
                 <Text style={styles.itemsHeading}>MÓN ĐÃ ĐẶT TRƯỚC</Text>
                 {booking.orderItems.map((item, i) => (
                   <View key={i} style={styles.itemRow}>
-                    <Text style={styles.itemName} numberOfLines={1}>
+                    <Text style={styles.itemName}>
                       {item.quantity}x {item.name}
                     </Text>
                     <Text style={styles.itemPrice}>
@@ -155,25 +163,28 @@ export const BookingDetailView: React.FC<BookingDetailViewProps> = ({ route, nav
           <AnimatedScaleButton
             onPress={() => navigation.navigate('MyBookings')}
             style={styles.historyBtn}
+            accessibilityLabel="Xem lịch sử đặt bàn"
           >
             <Ionicons name="time-outline" size={16} color={colors.primaryDark} />
-            <Text style={styles.historyBtnText} numberOfLines={1}>Lịch Sử Đặt Bàn</Text>
+            <Text style={styles.historyBtnText}>Lịch Sử Đặt Bàn</Text>
           </AnimatedScaleButton>
 
           <AnimatedScaleButton
             onPress={() => navigation.navigate('CustomerTabs', { screen: 'Home' })}
             style={styles.homeBtn}
+            accessibilityLabel="Quay về trang chủ"
           >
             <Ionicons name="home-outline" size={16} color={colors.textInverse} />
-            <Text style={styles.homeBtnText} numberOfLines={1}>Về Trang Chủ</Text>
+            <Text style={styles.homeBtnText}>Về Trang Chủ</Text>
           </AnimatedScaleButton>
         </View>
 
         <AnimatedScaleButton
           onPress={() => Alert.alert('Hotline Quán', 'Gọi 0901 234 567 để được hỗ trợ tức thì.')}
           style={styles.contactSecondaryBtn}
+          accessibilityLabel="Cần hỗ trợ, gọi hotline quán 0901 234 567"
         >
-          <Ionicons name="call-outline" size={15} color={colors.textMuted} />
+          <Ionicons name="call-outline" size={16} color={colors.textMuted} />
           <Text style={styles.contactSecondaryBtnText}>Cần hỗ trợ? Gọi hotline quán 0901 234 567</Text>
         </AnimatedScaleButton>
       </ScrollView>
@@ -186,16 +197,17 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: colors.background,
   },
+  headerOuter: {
+    backgroundColor: colors.surface,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+  },
   header: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: spacing.lg,
     paddingTop: spacing.sm,
     paddingBottom: spacing.sm,
-    backgroundColor: colors.surface,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border,
   },
   backBtn: {
     width: 44,
@@ -208,7 +220,7 @@ const styles = StyleSheet.create({
     ...typography.h2,
   },
   scroll: {
-    padding: spacing.xl,
+    paddingVertical: spacing.xl,
     paddingBottom: spacing.xxxl,
   },
   ticketCard: {
@@ -231,15 +243,15 @@ const styles = StyleSheet.create({
     flex: 1,
     marginRight: spacing.sm,
   },
-  brandName: {
-    ...typography.overline,
-    color: colors.primaryDark,
-    letterSpacing: 1,
-  },
   ticketSub: {
-    fontSize: 16,
+    fontSize: 18,
     fontWeight: '700',
     color: colors.espresso,
+  },
+  brandName: {
+    ...typography.caption,
+    color: colors.primaryDark,
+    fontWeight: '600',
     marginTop: 2,
   },
   statusBadgeWrap: {
@@ -247,8 +259,8 @@ const styles = StyleSheet.create({
     flexShrink: 0,
   },
   statusBadge: {
-    paddingHorizontal: 8,
-    paddingVertical: 3,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 4,
   },
   perforatedLine: {
     position: 'relative',
@@ -304,15 +316,18 @@ const styles = StyleSheet.create({
   },
   infoGrid: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.md,
     marginBottom: spacing.md,
   },
   infoCol: {
     flex: 1,
+    minWidth: 120,
   },
   infoLabel: {
-    ...typography.overline,
-    fontSize: 10,
+    ...typography.caption,
     color: colors.textMuted,
+    fontWeight: '600',
   },
   infoValue: {
     ...typography.bodyLarge,
@@ -332,8 +347,8 @@ const styles = StyleSheet.create({
     marginBottom: spacing.md,
   },
   noteLabel: {
-    ...typography.overline,
-    fontSize: 10,
+    ...typography.caption,
+    fontWeight: '700',
   },
   noteText: {
     ...typography.bodySmall,
@@ -346,7 +361,9 @@ const styles = StyleSheet.create({
     marginBottom: spacing.md,
   },
   itemsHeading: {
-    ...typography.overline,
+    ...typography.caption,
+    fontWeight: '700',
+    color: colors.textSecondary,
     marginBottom: spacing.xs,
   },
   itemRow: {
@@ -389,12 +406,14 @@ const styles = StyleSheet.create({
   },
   actionsRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: spacing.sm,
     marginTop: spacing.xl,
   },
   historyBtn: {
     flex: 1,
-    height: 46,
+    minWidth: 150,
+    minHeight: 48,
     borderRadius: radius.md,
     backgroundColor: colors.surface,
     borderWidth: 1.5,
@@ -402,32 +421,31 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: spacing.xs,
+    paddingHorizontal: spacing.md,
     gap: 6,
   },
   historyBtnText: {
-    fontSize: 13,
+    ...typography.bodySmall,
     fontWeight: '700',
     color: colors.primaryDark,
-    letterSpacing: 0.2,
   },
   homeBtn: {
     flex: 1,
-    height: 46,
+    minWidth: 150,
+    minHeight: 48,
     borderRadius: radius.md,
     backgroundColor: colors.espresso,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: spacing.xs,
+    paddingHorizontal: spacing.md,
     gap: 6,
     ...shadows.soft,
   },
   homeBtnText: {
-    fontSize: 13,
+    ...typography.bodySmall,
     fontWeight: '700',
     color: colors.textInverse,
-    letterSpacing: 0.2,
   },
   contactSecondaryBtn: {
     flexDirection: 'row',
@@ -435,6 +453,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: spacing.xs,
     marginTop: spacing.md,
+    minHeight: 44,
     paddingVertical: spacing.sm,
   },
   contactSecondaryBtnText: {

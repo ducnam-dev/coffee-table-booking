@@ -35,9 +35,12 @@ export const Badge: React.FC<BadgeProps> = ({ label, variant = 'amber', style, i
   const { bg, text } = getColors();
 
   return (
-    <View style={[styles.badge, { backgroundColor: bg }, style]}>
+    <View
+      accessibilityRole="text"
+      style={[styles.badge, { backgroundColor: bg }, style]}
+    >
       {icon && <View style={styles.icon}>{icon}</View>}
-      <Text style={[styles.text, { color: text }]} numberOfLines={1}>
+      <Text style={[styles.text, { color: text }]}>
         {label}
       </Text>
     </View>
