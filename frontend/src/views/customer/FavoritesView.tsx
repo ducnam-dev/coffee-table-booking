@@ -12,7 +12,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, radius, spacing, typography, shadows } from '../../theme/designTokens';
 import { useResponsive } from '../../theme/responsive';
 import { AnimatedScaleButton } from '../../components/AnimatedScaleButton';
-import { FadeInView } from '../../components/FadeInView';
 import { BentoCard } from '../../components/BentoCard';
 import { Badge } from '../../components/Badge';
 import { SectionHeader } from '../../components/SectionHeader';
@@ -91,12 +90,18 @@ export const FavoritesView: React.FC<FavoritesViewProps> = ({ navigation }) => {
   return (
     <View style={[styles.container, { paddingTop: Math.max(insets.top, 16) + spacing.xs }]}>
       {/* Header */}
-      <View style={[styles.header, { paddingHorizontal: responsive.horizontalPadding }]}>
-        <AnimatedScaleButton onPress={() => navigation.goBack()} style={styles.backBtn}>
-          <Ionicons name="arrow-back" size={22} color={colors.textPrimary} />
-        </AnimatedScaleButton>
-        <Text style={styles.headerTitle}>Sản Phẩm Yêu Thích</Text>
-        <View style={styles.headerPlaceholder} />
+      <View style={styles.headerOuter}>
+        <View style={[styles.header, { paddingHorizontal: responsive.horizontalPadding }, responsive.pageContainerStyle]}>
+          <AnimatedScaleButton
+            onPress={() => navigation.goBack()}
+            style={styles.backBtn}
+            accessibilityLabel="Quay lại"
+          >
+            <Ionicons name="arrow-back" size={22} color={colors.textPrimary} />
+          </AnimatedScaleButton>
+          <Text style={styles.headerTitle} accessibilityRole="header">Sản Phẩm Yêu Thích</Text>
+          <View style={styles.headerPlaceholder} />
+        </View>
       </View>
 
       <ScrollView
@@ -106,11 +111,12 @@ export const FavoritesView: React.FC<FavoritesViewProps> = ({ navigation }) => {
             paddingHorizontal: responsive.horizontalPadding,
             paddingBottom: Math.max(insets.bottom, 20) + 30,
           },
+          responsive.pageContainerStyle,
         ]}
         showsVerticalScrollIndicator={false}
       >
         {/* Favorites Section */}
-        <FadeInView>
+        <View>
           <SectionHeader
             title="Yêu Thích Của Bạn"
             subtitle={`${favoriteItems.length} sản phẩm đã lưu`}
@@ -127,6 +133,7 @@ export const FavoritesView: React.FC<FavoritesViewProps> = ({ navigation }) => {
                 <AnimatedScaleButton
                   onPress={() => navigation.navigate('Menu')}
                   style={styles.exploreBtn}
+                  accessibilityLabel="Khám phá thực đơn"
                 >
                   <Ionicons name="cafe-outline" size={16} color={colors.textInverse} />
                   <Text style={styles.exploreBtnText}>Khám Phá Thực Đơn</Text>
@@ -135,18 +142,24 @@ export const FavoritesView: React.FC<FavoritesViewProps> = ({ navigation }) => {
             </BentoCard>
           ) : (
             <View style={styles.favList}>
-              {favoriteItems.map((item, index) => (
-                <FadeInView key={item.id} delay={index * 50}>
-                  <AnimatedScaleButton
-                    onPress={() => navigation.navigate('DrinkDetail', { drink: item })}
-                  >
-                    <BentoCard variant="elevated" padding="md" style={styles.favCard}>
-                      <Image source={{ uri: item.image }} style={styles.favImage} />
+              {favoriteItems.map((item) => (
+                <View key={item.id}>
+                  <BentoCard variant="elevated" padding="md" style={styles.favCard}>
+                    <AnimatedScaleButton
+                      onPress={() => navigation.navigate('DrinkDetail', { drink: item })}
+                      style={styles.favMainTap}
+                      accessibilityLabel={`Xem chi tiết ${item.name}, giá ${item.price.toLocaleString('vi-VN')} đồng`}
+                    >
+                      <Image
+                        source={{ uri: item.image }}
+                        style={styles.favImage}
+                        accessibilityLabel={`Hình ảnh ${item.name}`}
+                      />
                       <View style={styles.favInfo}>
                         {item.isSignature && (
                           <Badge label="ĐẶC SẢN" variant="amber" style={styles.favBadge} />
                         )}
-                        <Text style={styles.favName} numberOfLines={1}>
+                        <Text style={styles.favName} numberOfLines={2}>
                           {item.name}
                         </Text>
                         <Text style={styles.favDesc} numberOfLines={2}>
@@ -156,24 +169,25 @@ export const FavoritesView: React.FC<FavoritesViewProps> = ({ navigation }) => {
                           {item.price.toLocaleString('vi-VN')} đ
                         </Text>
                       </View>
-                      <AnimatedScaleButton
-                        onPress={() => handleRemoveFavorite(item.id)}
-                        style={styles.heartBtn}
-                      >
-                        <Ionicons name="heart" size={22} color={colors.danger} />
-                      </AnimatedScaleButton>
-                    </BentoCard>
-                  </AnimatedScaleButton>
-                </FadeInView>
+                    </AnimatedScaleButton>
+                    <AnimatedScaleButton
+                      onPress={() => handleRemoveFavorite(item.id)}
+                      style={styles.heartBtn}
+                      accessibilityLabel={`Bỏ yêu thích ${item.name}`}
+                    >
+                      <Ionicons name="heart" size={22} color={colors.danger} />
+                    </AnimatedScaleButton>
+                  </BentoCard>
+                </View>
               ))}
             </View>
           )}
-        </FadeInView>
+        </View>
 
         {/* Recommendations Section */}
         {recommendations?.personalRecommendations &&
           recommendations.personalRecommendations.length > 0 && (
-            <FadeInView delay={200} style={styles.sectionWrap}>
+            <View style={styles.sectionWrap}>
               <SectionHeader
                 title="Gợi Ý Cho Bạn"
                 subtitle={recommendations.reason}
@@ -194,16 +208,18 @@ export const FavoritesView: React.FC<FavoritesViewProps> = ({ navigation }) => {
                         }
                       }}
                       style={styles.recCardTouchable}
+                      accessibilityLabel={`Xem gợi ý ${rec.name}`}
                     >
                       <BentoCard variant="elevated" padding="sm" style={styles.recCard}>
                         {menuItem?.image && (
                           <Image
                             source={{ uri: menuItem.image }}
                             style={styles.recImage}
+                            accessibilityLabel={`Hình ảnh ${rec.name}`}
                           />
                         )}
                         <View style={styles.recBody}>
-                          <Text style={styles.recName} numberOfLines={1}>
+                          <Text style={styles.recName} numberOfLines={2}>
                             {rec.name}
                           </Text>
                           <Text style={styles.recReason} numberOfLines={2}>
@@ -218,13 +234,13 @@ export const FavoritesView: React.FC<FavoritesViewProps> = ({ navigation }) => {
                   );
                 })}
               </ScrollView>
-            </FadeInView>
+            </View>
           )}
 
         {/* Trending Section */}
         {recommendations?.trendingItems &&
           recommendations.trendingItems.length > 0 && (
-            <FadeInView delay={300} style={styles.sectionWrap}>
+            <View style={styles.sectionWrap}>
               <SectionHeader
                 title="Đang Thịnh Hành"
                 subtitle="Được yêu thích nhất trong tuần"
@@ -234,6 +250,7 @@ export const FavoritesView: React.FC<FavoritesViewProps> = ({ navigation }) => {
                 return (
                   <AnimatedScaleButton
                     key={item.id || idx}
+                    accessibilityLabel={`Xem món thịnh hành ${item.name}`}
                     onPress={() => {
                       if (menuItem) {
                         navigation.navigate('DrinkDetail', { drink: menuItem });
@@ -252,6 +269,7 @@ export const FavoritesView: React.FC<FavoritesViewProps> = ({ navigation }) => {
                         <Image
                           source={{ uri: menuItem.image }}
                           style={styles.trendingImage}
+                          accessibilityLabel={`Hình ảnh ${item.name}`}
                         />
                       )}
                       <View style={styles.trendingInfo}>
@@ -269,7 +287,7 @@ export const FavoritesView: React.FC<FavoritesViewProps> = ({ navigation }) => {
                   </AnimatedScaleButton>
                 );
               })}
-            </FadeInView>
+            </View>
           )}
       </ScrollView>
     </View>
@@ -285,15 +303,17 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
+  headerOuter: {
+    backgroundColor: colors.surface,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+  },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingTop: spacing.sm,
     paddingBottom: spacing.md,
-    backgroundColor: colors.surface,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border,
   },
   backBtn: {
     width: 44,
@@ -355,6 +375,12 @@ const styles = StyleSheet.create({
   favCard: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: spacing.sm,
+  },
+  favMainTap: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
   },
   favImage: {
     width: 72,
@@ -385,8 +411,9 @@ const styles = StyleSheet.create({
     marginTop: spacing.xs,
   },
   heartBtn: {
-    width: 40,
-    height: 40,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     alignItems: 'center',
     justifyContent: 'center',
   },

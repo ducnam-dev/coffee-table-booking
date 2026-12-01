@@ -11,10 +11,9 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { colors, radius, spacing, typography, shadows } from '../../theme/designTokens';
+import { colors, radius, spacing, typography } from '../../theme/designTokens';
 import { useResponsive } from '../../theme/responsive';
 import { AnimatedScaleButton } from '../../components/AnimatedScaleButton';
-import { FadeInView } from '../../components/FadeInView';
 import { BentoCard } from '../../components/BentoCard';
 import { Badge, BadgeVariant } from '../../components/Badge';
 import { MyBookingsPresenter, MyBookingsViewInterface } from '../../presenters/MyBookingsPresenter';
@@ -111,47 +110,59 @@ export const MyBookingsView: React.FC<MyBookingsViewProps> = ({ navigation }) =>
   return (
     <View style={[styles.container, { paddingTop: Math.max(insets.top, 16) + spacing.xs }]}>
       {/* Header Tabs */}
-      <View style={[styles.header, { paddingHorizontal: responsive.horizontalPadding }]}>
-        <View style={styles.navRow}>
-          <AnimatedScaleButton onPress={handleGoBack} style={styles.backBtn}>
-            <Ionicons name="arrow-back" size={22} color={colors.textPrimary} />
-          </AnimatedScaleButton>
-          <Text style={styles.title} numberOfLines={1}>Lịch Sử Đặt Bàn</Text>
-          <AnimatedScaleButton onPress={() => presenter.loadMyBookings(user?.id)} style={styles.backBtn}>
-            <Ionicons name="refresh" size={20} color={colors.textPrimary} />
-          </AnimatedScaleButton>
+      <View style={styles.headerOuter}>
+        <View style={[styles.header, { paddingHorizontal: responsive.horizontalPadding }, responsive.pageContainerStyle]}>
+          <View style={styles.navRow}>
+            <AnimatedScaleButton
+              onPress={handleGoBack}
+              style={styles.backBtn}
+              accessibilityLabel="Quay lại"
+            >
+              <Ionicons name="arrow-back" size={22} color={colors.textPrimary} />
+            </AnimatedScaleButton>
+            <Text style={styles.title} numberOfLines={1} accessibilityRole="header">Lịch Sử Đặt Bàn</Text>
+            <AnimatedScaleButton
+              onPress={() => presenter.loadMyBookings(user?.id)}
+              style={styles.backBtn}
+              accessibilityLabel="Làm mới lịch sử đặt bàn"
+            >
+              <Ionicons name="refresh" size={20} color={colors.textPrimary} />
+            </AnimatedScaleButton>
+          </View>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
+            nestedScrollEnabled
+            {...(Platform.OS === 'web'
+              ? {
+                  onWheel: (e: any) => {
+                    if (e.deltaY !== 0 && Math.abs(e.deltaX) < Math.abs(e.deltaY)) {
+                      e.currentTarget.scrollLeft += e.deltaY;
+                    }
+                  },
+                }
+              : {})}
+            contentContainerStyle={styles.tabsRow}
+          >
+            {TABS.map((tab) => {
+              const isActive = selectedStatus === tab.key;
+              return (
+                <AnimatedScaleButton
+                  key={tab.key}
+                  onPress={() => setSelectedStatus(tab.key)}
+                  style={[styles.tabChip, isActive && styles.tabChipActive]}
+                  accessibilityLabel={`Lọc ${tab.label}`}
+                  accessibilityState={{ selected: isActive }}
+                >
+                  <Text style={[styles.tabChipText, isActive && styles.tabChipTextActive]}>
+                    {tab.label}
+                  </Text>
+                </AnimatedScaleButton>
+              );
+            })}
+          </ScrollView>
         </View>
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          keyboardShouldPersistTaps="handled"
-          nestedScrollEnabled
-          {...(Platform.OS === 'web'
-            ? {
-                onWheel: (e: any) => {
-                  if (e.deltaY !== 0 && Math.abs(e.deltaX) < Math.abs(e.deltaY)) {
-                    e.currentTarget.scrollLeft += e.deltaY;
-                  }
-                },
-              }
-            : {})}
-          contentContainerStyle={styles.tabsRow}
-        >
-          {TABS.map((tab) => {
-            const isActive = selectedStatus === tab.key;
-            return (
-              <AnimatedScaleButton
-                key={tab.key}
-                onPress={() => setSelectedStatus(tab.key)}
-                style={[styles.tabChip, isActive && styles.tabChipActive]}
-              >
-                <Text style={[styles.tabChipText, isActive && styles.tabChipTextActive]}>
-                  {tab.label}
-                </Text>
-              </AnimatedScaleButton>
-            );
-          })}
-        </ScrollView>
       </View>
 
       {/* Bookings List */}
@@ -162,6 +173,7 @@ export const MyBookingsView: React.FC<MyBookingsViewProps> = ({ navigation }) =>
           contentContainerStyle={[
             styles.listContainer,
             { paddingHorizontal: responsive.horizontalPadding },
+            responsive.pageContainerStyle,
           ]}
           showsVerticalScrollIndicator={false}
           refreshControl={
@@ -175,10 +187,10 @@ export const MyBookingsView: React.FC<MyBookingsViewProps> = ({ navigation }) =>
             />
           }
         >
-          {filtered.map((booking, idx) => {
+          {filtered.map((booking) => {
             const badge = getStatusBadge(booking.status);
             return (
-              <FadeInView key={booking.id} delay={idx * 40} style={styles.bookingCardWrap}>
+              <View key={booking.id} style={styles.bookingCardWrap}>
                 <BentoCard variant="elevated" padding="md">
                   <View style={styles.cardHeader}>
                     <View style={styles.tableBadge}>
@@ -203,7 +215,7 @@ export const MyBookingsView: React.FC<MyBookingsViewProps> = ({ navigation }) =>
 
                   {booking.orderItems && booking.orderItems.length > 0 && (
                     <View style={styles.itemsSummary}>
-                      <Text style={styles.itemsSummaryText} numberOfLines={1}>
+                      <Text style={styles.itemsSummaryText} numberOfLines={2}>
                         Đã đặt trước {booking.orderItems.length} món nước (
                         {booking.orderItems.map((i) => i.name).join(', ')})
                       </Text>
@@ -223,6 +235,7 @@ export const MyBookingsView: React.FC<MyBookingsViewProps> = ({ navigation }) =>
                         <AnimatedScaleButton
                           onPress={() => handleCancel(booking)}
                           style={styles.cancelBtn}
+                          accessibilityLabel={`Hủy đặt bàn ${booking.tableNumber} ngày ${booking.reservationDate}`}
                         >
                           <Text style={styles.cancelBtnText}>Hủy Bàn</Text>
                         </AnimatedScaleButton>
@@ -231,6 +244,7 @@ export const MyBookingsView: React.FC<MyBookingsViewProps> = ({ navigation }) =>
                       <AnimatedScaleButton
                         onPress={() => navigation.navigate('BookingDetail', { booking })}
                         style={styles.ticketBtn}
+                        accessibilityLabel={`Xem vé đặt bàn ${booking.tableNumber}`}
                       >
                         <Ionicons name="qr-code-outline" size={16} color={colors.textInverse} />
                         <Text style={styles.ticketBtnText}>Xem Vé</Text>
@@ -238,7 +252,7 @@ export const MyBookingsView: React.FC<MyBookingsViewProps> = ({ navigation }) =>
                     </View>
                   </View>
                 </BentoCard>
-              </FadeInView>
+              </View>
             );
           })}
 
@@ -250,6 +264,7 @@ export const MyBookingsView: React.FC<MyBookingsViewProps> = ({ navigation }) =>
               <AnimatedScaleButton
                 onPress={() => navigation.navigate('CustomerTabs', { screen: 'Booking' })}
                 style={styles.reserveNowBtn}
+                accessibilityLabel="Đặt bàn ngay"
               >
                 <Text style={styles.reserveNowBtnText}>Đặt Bàn Ngay</Text>
               </AnimatedScaleButton>
@@ -266,12 +281,14 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: colors.background,
   },
-  header: {
-    paddingTop: spacing.sm,
-    paddingBottom: spacing.sm,
+  headerOuter: {
     backgroundColor: colors.surface,
     borderBottomWidth: 1,
     borderBottomColor: colors.border,
+  },
+  header: {
+    paddingTop: spacing.sm,
+    paddingBottom: spacing.sm,
   },
   navRow: {
     flexDirection: 'row',
@@ -302,7 +319,7 @@ const styles = StyleSheet.create({
   },
   tabChip: {
     paddingHorizontal: spacing.md,
-    height: 36,
+    minHeight: 44,
     borderRadius: radius.full,
     backgroundColor: colors.surfaceSubtle,
     borderWidth: 1,
@@ -315,7 +332,7 @@ const styles = StyleSheet.create({
     borderColor: colors.espresso,
   },
   tabChipText: {
-    ...typography.caption,
+    ...typography.bodySmall,
     color: colors.textSecondary,
     fontWeight: '600',
   },
@@ -355,15 +372,18 @@ const styles = StyleSheet.create({
   },
   detailsRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.sm,
     marginVertical: spacing.xs,
   },
   detailCol: {
     flex: 1,
+    minWidth: 120,
   },
   detailLabel: {
-    ...typography.overline,
-    fontSize: 10,
+    ...typography.caption,
     color: colors.textMuted,
+    fontWeight: '600',
   },
   detailVal: {
     ...typography.bodyLarge,
@@ -382,8 +402,10 @@ const styles = StyleSheet.create({
   },
   cardFooter: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: spacing.sm,
     borderTopWidth: 1,
     borderTopColor: colors.border,
     paddingTop: spacing.sm,
@@ -403,7 +425,7 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   cancelBtn: {
-    height: 38,
+    minHeight: 44,
     paddingHorizontal: spacing.md,
     borderRadius: radius.md,
     borderWidth: 1,
@@ -412,22 +434,22 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   cancelBtnText: {
-    ...typography.caption,
+    ...typography.bodySmall,
     color: colors.danger,
     fontWeight: '700',
   },
   ticketBtn: {
-    height: 38,
+    minHeight: 44,
     paddingHorizontal: spacing.md,
     borderRadius: radius.md,
     backgroundColor: colors.espresso,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 4,
+    gap: 6,
   },
   ticketBtnText: {
-    ...typography.caption,
+    ...typography.bodySmall,
     color: colors.textInverse,
     fontWeight: '700',
   },

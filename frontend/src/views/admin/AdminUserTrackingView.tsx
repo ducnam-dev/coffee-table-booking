@@ -5,13 +5,13 @@ import {
   ScrollView,
   StyleSheet,
   ActivityIndicator,
+  RefreshControl,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { colors, radius, spacing, typography, shadows } from '../../theme/designTokens';
+import { colors, radius, spacing, typography } from '../../theme/designTokens';
 import { useResponsive } from '../../theme/responsive';
 import { AnimatedScaleButton } from '../../components/AnimatedScaleButton';
-import { FadeInView } from '../../components/FadeInView';
 import { BentoCard } from '../../components/BentoCard';
 import { Badge } from '../../components/Badge';
 import { SectionHeader } from '../../components/SectionHeader';
@@ -40,18 +40,20 @@ export const AdminUserTrackingView: React.FC<AdminUserTrackingViewProps> = ({
   const responsive = useResponsive();
   const [analytics, setAnalytics] = useState<AnalyticsData | null>(null);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
 
   useEffect(() => {
     loadAnalytics();
   }, []);
 
-  const loadAnalytics = async () => {
-    setLoading(true);
+  const loadAnalytics = async (isRefresh = false) => {
+    isRefresh ? setRefreshing(true) : setLoading(true);
     try {
       const data = await TrackingModel.getProductAnalytics();
       setAnalytics(data);
     } finally {
       setLoading(false);
+      setRefreshing(false);
     }
   };
 
@@ -70,7 +72,7 @@ export const AdminUserTrackingView: React.FC<AdminUserTrackingViewProps> = ({
             </View>
             <Ionicons name={icon} size={18} color={iconColor} style={styles.statIcon} />
             <View style={styles.statInfo}>
-              <Text style={styles.statName} numberOfLines={1}>
+              <Text style={styles.statName}>
                 {item.name}
               </Text>
             </View>
@@ -87,20 +89,27 @@ export const AdminUserTrackingView: React.FC<AdminUserTrackingViewProps> = ({
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
       {/* Header */}
-      <View style={[styles.header, { paddingHorizontal: responsive.horizontalPadding }]}>
-        <AnimatedScaleButton onPress={() => navigation.goBack()} style={styles.backBtn}>
-          <Ionicons name="arrow-back" size={22} color={colors.textPrimary} />
-        </AnimatedScaleButton>
-        <View style={styles.headerCenter}>
-          <View style={styles.badgeRow}>
-            <Ionicons name="analytics" size={14} color={colors.primaryDark} />
-            <Text style={styles.headerTag}>ANALYTICS</Text>
+      <View style={styles.headerOuter}>
+        <View style={[styles.header, { paddingHorizontal: responsive.horizontalPadding }, responsive.pageContainerStyle]}>
+          <AnimatedScaleButton
+            onPress={() => navigation.goBack()}
+            style={styles.backBtn}
+            accessibilityLabel="Quay lại"
+          >
+            <Ionicons name="arrow-back" size={22} color={colors.textPrimary} />
+          </AnimatedScaleButton>
+          <View style={styles.headerCenter}>
+            <Text style={styles.headerTitle} accessibilityRole="header">Tracking Sản Phẩm</Text>
+            <Text style={styles.headerSubtitle}>Thống kê lượt xem, đặt và yêu thích</Text>
           </View>
-          <Text style={styles.headerTitle}>Tracking Sản Phẩm</Text>
+          <AnimatedScaleButton
+            onPress={() => loadAnalytics(true)}
+            style={styles.refreshBtn}
+            accessibilityLabel="Làm mới số liệu thống kê"
+          >
+            <Ionicons name="refresh" size={20} color={colors.textPrimary} />
+          </AnimatedScaleButton>
         </View>
-        <AnimatedScaleButton onPress={loadAnalytics} style={styles.refreshBtn}>
-          <Ionicons name="refresh" size={20} color={colors.textPrimary} />
-        </AnimatedScaleButton>
       </View>
 
       {loading && !analytics ? (
@@ -110,31 +119,33 @@ export const AdminUserTrackingView: React.FC<AdminUserTrackingViewProps> = ({
           contentContainerStyle={[
             styles.scroll,
             { paddingHorizontal: responsive.horizontalPadding },
+            responsive.pageContainerStyle,
           ]}
           showsVerticalScrollIndicator={false}
+          refreshControl={
+            <RefreshControl refreshing={refreshing} onRefresh={() => loadAnalytics(true)} colors={[colors.primary]} />
+          }
         >
           {/* Total Events Summary */}
-          <FadeInView>
-            <BentoCard variant="dark" padding="lg" style={styles.summaryCard}>
-              <View style={styles.summaryRow}>
-                <View style={styles.summaryIconWrap}>
-                  <Ionicons name="pulse" size={24} color={colors.primaryLight} />
-                </View>
-                <View style={styles.summaryContent}>
-                  <Text style={styles.summaryLabel}>TỔNG SỰ KIỆN TRACKING</Text>
-                  <Text style={styles.summaryValue}>
-                    {(analytics?.totalEvents || 0).toLocaleString('vi-VN')}
-                  </Text>
-                  <Text style={styles.summarySub}>
-                    Bao gồm lượt xem, order và yêu thích
-                  </Text>
-                </View>
+          <BentoCard variant="dark" padding="lg" style={styles.summaryCard}>
+            <View style={styles.summaryRow}>
+              <View style={styles.summaryIconWrap}>
+                <Ionicons name="pulse" size={24} color={colors.accentHighlight} />
               </View>
-            </BentoCard>
-          </FadeInView>
+              <View style={styles.summaryContent}>
+                <Text style={styles.summaryLabel}>Tổng sự kiện tracking</Text>
+                <Text style={styles.summaryValue}>
+                  {(analytics?.totalEvents || 0).toLocaleString('vi-VN')}
+                </Text>
+                <Text style={styles.summarySub}>
+                  Bao gồm lượt xem, order và yêu thích
+                </Text>
+              </View>
+            </View>
+          </BentoCard>
 
           {/* Top Favorited Products */}
-          <FadeInView delay={100} style={styles.sectionWrap}>
+          <View style={styles.sectionWrap}>
             <SectionHeader
               title="Sản Phẩm Yêu Thích Nhất"
               subtitle="Được thêm vào yêu thích nhiều nhất"
@@ -146,10 +157,10 @@ export const AdminUserTrackingView: React.FC<AdminUserTrackingViewProps> = ({
                 <Text style={styles.noData}>Chưa có dữ liệu</Text>
               )}
             </BentoCard>
-          </FadeInView>
+          </View>
 
           {/* Top Viewed Products */}
-          <FadeInView delay={180} style={styles.sectionWrap}>
+          <View style={styles.sectionWrap}>
             <SectionHeader
               title="Sản Phẩm Xem Nhiều Nhất"
               subtitle="Lượt xem chi tiết sản phẩm"
@@ -161,10 +172,10 @@ export const AdminUserTrackingView: React.FC<AdminUserTrackingViewProps> = ({
                 <Text style={styles.noData}>Chưa có dữ liệu</Text>
               )}
             </BentoCard>
-          </FadeInView>
+          </View>
 
           {/* Top Ordered Products */}
-          <FadeInView delay={260} style={styles.sectionWrap}>
+          <View style={styles.sectionWrap}>
             <SectionHeader
               title="Sản Phẩm Order Nhiều Nhất"
               subtitle="Được đặt hàng nhiều nhất"
@@ -176,14 +187,14 @@ export const AdminUserTrackingView: React.FC<AdminUserTrackingViewProps> = ({
                 <Text style={styles.noData}>Chưa có dữ liệu</Text>
               )}
             </BentoCard>
-          </FadeInView>
+          </View>
 
           {/* Quick Metrics Row */}
-          <FadeInView delay={340} style={styles.sectionWrap}>
+          <View style={styles.sectionWrap}>
             <SectionHeader title="Tổng Quan Nhanh" />
             <View style={styles.quickMetricRow}>
               <BentoCard variant="dark" padding="md" style={styles.quickMetricCard}>
-                <Ionicons name="heart" size={22} color={colors.primaryLight} />
+                <Ionicons name="heart" size={22} color={colors.accentHighlight} />
                 <Text style={styles.quickMetricValue}>
                   {analytics?.mostFavorited?.reduce((s, i) => s + i.count, 0) || 0}
                 </Text>
@@ -206,7 +217,7 @@ export const AdminUserTrackingView: React.FC<AdminUserTrackingViewProps> = ({
                 <Text style={styles.quickMetricLabelDark}>Tổng Order</Text>
               </BentoCard>
             </View>
-          </FadeInView>
+          </View>
         </ScrollView>
       )}
     </SafeAreaView>
@@ -218,15 +229,17 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: colors.background,
   },
+  headerOuter: {
+    backgroundColor: colors.surface,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+  },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingTop: spacing.sm,
     paddingBottom: spacing.md,
-    backgroundColor: colors.surface,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border,
   },
   backBtn: {
     width: 44,
@@ -241,19 +254,14 @@ const styles = StyleSheet.create({
   headerCenter: {
     flex: 1,
     alignItems: 'center',
-  },
-  badgeRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-  headerTag: {
-    ...typography.overline,
-    fontSize: 10,
-    color: colors.primaryDark,
+    paddingHorizontal: spacing.xs,
   },
   headerTitle: {
     ...typography.h2,
+  },
+  headerSubtitle: {
+    ...typography.caption,
+    color: colors.textMuted,
     marginTop: 2,
   },
   refreshBtn: {
@@ -285,7 +293,7 @@ const styles = StyleSheet.create({
     width: 48,
     height: 48,
     borderRadius: 24,
-    backgroundColor: 'rgba(245, 158, 11, 0.15)',
+    backgroundColor: colors.surfaceInverseTranslucent,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -293,9 +301,9 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   summaryLabel: {
-    ...typography.overline,
-    fontSize: 10,
+    ...typography.caption,
     color: colors.textInverseMuted,
+    fontWeight: '600',
   },
   summaryValue: {
     ...typography.display,
@@ -339,6 +347,7 @@ const styles = StyleSheet.create({
   },
   statInfo: {
     flex: 1,
+    marginRight: spacing.sm,
   },
   statName: {
     ...typography.bodyLarge,
@@ -352,10 +361,12 @@ const styles = StyleSheet.create({
   },
   quickMetricRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: spacing.md,
   },
   quickMetricCard: {
     flex: 1,
+    minWidth: 100,
     alignItems: 'center',
     borderRadius: radius.lg,
   },

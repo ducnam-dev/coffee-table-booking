@@ -1,11 +1,34 @@
 import { axiosClient } from '../config/axiosClient';
+import { API_CONFIG } from '../config/api';
 import { AICoffeeRecommendation } from '../types';
 
 export class AIModel {
   static async getRecommendation(userPreference: string): Promise<AICoffeeRecommendation> {
     try {
-      const res = await axiosClient.post('/ai/recommend', { preference: userPreference });
-      return res.data;
+      const res = await axiosClient.post(API_CONFIG.ENDPOINTS.AI_RECOMMEND, {
+        preference: userPreference,
+        purpose: userPreference,
+      });
+      const data = res.data || {};
+      const rawDrinks = Array.isArray(data.recommendedDrinks) ? data.recommendedDrinks : [];
+
+      return {
+        moodAnalysis: data.moodAnalysis || data.aiMessage || 'Pam AI đã chọn ra những món phù hợp nhất cho bạn.',
+        baristaTip: data.baristaTip || 'Bạn có thể tùy chỉnh lượng đường và đá khi thêm món vào đặt bàn.',
+        recommendedTable: data.recommendedTable,
+        recommendedDrinks: rawDrinks.map((d: any) => ({
+          id: typeof d.id === 'number' ? d.id : undefined,
+          name: d.name || 'Thức uống Pam Coffee',
+          reason: d.reason || d.description || 'Phù hợp với nhu cầu bạn vừa chia sẻ.',
+          flavorNotes: Array.isArray(d.flavorNotes)
+            ? d.flavorNotes
+            : d.category
+            ? [d.category]
+            : ['Đặc sản quán'],
+          suggestedSweetness: d.suggestedSweetness || '50% đường',
+          price: Number(d.price) || 0,
+        })),
+      };
     } catch {
       // High-taste fallback recommendation based on mood keyword
       const query = userPreference.toLowerCase();

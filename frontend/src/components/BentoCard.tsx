@@ -46,12 +46,12 @@ const styles = StyleSheet.create({
   },
   dark: {
     backgroundColor: colors.espressoDark,
-    borderColor: 'rgba(255, 255, 255, 0.1)',
+    borderColor: colors.borderInverse,
     ...shadows.medium,
   },
   amber: {
     backgroundColor: colors.primarySubtle,
-    borderColor: 'rgba(217, 119, 6, 0.25)',
+    borderColor: colors.borderStrong,
   },
 });
 

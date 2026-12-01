@@ -11,10 +11,9 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { colors, radius, spacing, typography, shadows } from '../../theme/designTokens';
+import { colors, radius, spacing, typography } from '../../theme/designTokens';
 import { useResponsive } from '../../theme/responsive';
 import { AnimatedScaleButton } from '../../components/AnimatedScaleButton';
-import { FadeInView } from '../../components/FadeInView';
 import { BentoCard } from '../../components/BentoCard';
 import { Badge } from '../../components/Badge';
 import { useAppDispatch, useAppSelector } from '../../store';
@@ -138,75 +137,84 @@ export const MenuView: React.FC<MenuViewProps> = ({ route, navigation }) => {
       {/* Header with Search Input */}
       <View
         style={[
-          styles.header,
+          styles.headerOuter,
           {
-            paddingHorizontal: responsive.horizontalPadding,
             paddingTop: Math.max(insets.top, 16) + spacing.xs,
           },
         ]}
       >
-        <View style={styles.headerTopRow}>
-          <View style={styles.headerLeftGroup}>
-            <AnimatedScaleButton
-              onPress={handleBack}
-              style={styles.backBtn}
-            >
-              <Ionicons name="arrow-back" size={22} color={colors.textPrimary} />
-            </AnimatedScaleButton>
-            <Text style={styles.headerTitle}>Thực Đơn Quán</Text>
-            {cartTotalItems > 0 && (
-              <View style={styles.cartCountBadge}>
-                <Ionicons name="cart" size={13} color={colors.primaryDark} />
-                <Text style={styles.cartCountBadgeText}>{cartTotalItems} món</Text>
-              </View>
-            )}
-          </View>
-        </View>
-
-        <View style={styles.searchBar}>
-          <Ionicons name="search-outline" size={20} color={colors.textMuted} style={styles.searchIcon} />
-          <TextInput
-            style={styles.searchInput}
-            value={searchQuery}
-            onChangeText={setSearchQuery}
-            placeholder="Tìm cà phê, trà sen, bánh ngọt..."
-            placeholderTextColor={colors.textMuted}
-          />
-          {searchQuery ? (
-            <AnimatedScaleButton onPress={() => setSearchQuery('')} style={styles.clearBtn}>
-              <Ionicons name="close-circle" size={18} color={colors.textMuted} />
-            </AnimatedScaleButton>
-          ) : null}
-        </View>
-
-        {/* Category Filter Chips */}
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.categoryScroll}
-        >
-          {CATEGORIES.map((cat) => {
-            const isSelected = selectedCat === cat.key;
-            return (
+        <View style={[styles.header, { paddingHorizontal: responsive.horizontalPadding }, responsive.pageContainerStyle]}>
+          <View style={styles.headerTopRow}>
+            <View style={styles.headerLeftGroup}>
               <AnimatedScaleButton
-                key={cat.key}
-                onPress={() => setSelectedCat(cat.key)}
-                style={[styles.categoryChip, isSelected && styles.categoryChipActive]}
+                onPress={handleBack}
+                style={styles.backBtn}
+                accessibilityLabel="Quay lại"
               >
-                <Ionicons
-                  name={cat.icon}
-                  size={16}
-                  color={isSelected ? colors.textInverse : colors.textSecondary}
-                />
-                <Text
-                  style={[styles.categoryChipText, isSelected && styles.categoryChipTextActive]}
-                >
-                  {cat.label}
-                </Text>
+                <Ionicons name="arrow-back" size={22} color={colors.textPrimary} />
               </AnimatedScaleButton>
-            );
-          })}
-        </ScrollView>
+              <Text style={styles.headerTitle} accessibilityRole="header">Thực Đơn Quán</Text>
+              {cartTotalItems > 0 && (
+                <View style={styles.cartCountBadge}>
+                  <Ionicons name="cart" size={13} color={colors.primaryDark} />
+                  <Text style={styles.cartCountBadgeText}>{cartTotalItems} món</Text>
+                </View>
+              )}
+            </View>
+          </View>
+
+          <View style={styles.searchBar}>
+            <Ionicons name="search-outline" size={20} color={colors.textMuted} style={styles.searchIcon} />
+            <TextInput
+              style={styles.searchInput}
+              value={searchQuery}
+              onChangeText={setSearchQuery}
+              placeholder="Tìm cà phê, trà sen, bánh ngọt..."
+              placeholderTextColor={colors.textMuted}
+              accessibilityLabel="Tìm kiếm món trong thực đơn"
+            />
+            {searchQuery ? (
+              <AnimatedScaleButton
+                onPress={() => setSearchQuery('')}
+                style={styles.clearBtn}
+                accessibilityLabel="Xóa từ khóa tìm kiếm"
+              >
+                <Ionicons name="close-circle" size={18} color={colors.textMuted} />
+              </AnimatedScaleButton>
+            ) : null}
+          </View>
+
+          {/* Category Filter Chips */}
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.categoryScroll}
+          >
+            {CATEGORIES.map((cat) => {
+              const isSelected = selectedCat === cat.key;
+              return (
+                <AnimatedScaleButton
+                  key={cat.key}
+                  onPress={() => setSelectedCat(cat.key)}
+                  style={[styles.categoryChip, isSelected && styles.categoryChipActive]}
+                  accessibilityLabel={`Danh mục ${cat.label}`}
+                  accessibilityState={{ selected: isSelected }}
+                >
+                  <Ionicons
+                    name={cat.icon}
+                    size={16}
+                    color={isSelected ? colors.textInverse : colors.textSecondary}
+                  />
+                  <Text
+                    style={[styles.categoryChipText, isSelected && styles.categoryChipTextActive]}
+                  >
+                    {cat.label}
+                  </Text>
+                </AnimatedScaleButton>
+              );
+            })}
+          </ScrollView>
+        </View>
       </View>
 
       {/* Menu Item Grid */}
@@ -214,6 +222,7 @@ export const MenuView: React.FC<MenuViewProps> = ({ route, navigation }) => {
         contentContainerStyle={[
           styles.listContainer,
           { paddingHorizontal: responsive.horizontalPadding },
+          responsive.pageContainerStyle,
         ]}
         showsVerticalScrollIndicator={false}
       >
@@ -223,25 +232,36 @@ export const MenuView: React.FC<MenuViewProps> = ({ route, navigation }) => {
             responsive.columns > 1 && { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md },
           ]}
         >
-          {filteredItems.map((item, index) => {
+          {filteredItems.map((item) => {
+            const availableWidth = responsive.contentWidth - responsive.horizontalPadding * 2;
             const itemWidth =
               responsive.columns > 1
-                ? (responsive.width - responsive.horizontalPadding * 2 - (responsive.columns - 1) * spacing.md) /
-                  responsive.columns
+                ? Math.floor((availableWidth - (responsive.columns - 1) * spacing.md) / responsive.columns)
                 : '100%';
+            const isFav = favorites.includes(item.id);
 
             return (
-              <FadeInView
+              <View
                 key={item.id}
-                delay={index * 40}
                 style={[styles.itemCardWrap, { width: itemWidth as any }]}
               >
-                <AnimatedScaleButton
-                  onPress={() => navigation.navigate('DrinkDetail', { drink: item })}
-                >
-                  <BentoCard variant="elevated" padding="md" style={styles.cardContent}>
-                    <Image source={{ uri: item.image }} style={styles.itemImage} />
-                    <View style={styles.itemInfo}>
+                <BentoCard variant="elevated" padding="md" style={styles.cardContent}>
+                  <AnimatedScaleButton
+                    onPress={() => navigation.navigate('DrinkDetail', { drink: item })}
+                    accessibilityLabel={`Xem chi tiết ${item.name}`}
+                  >
+                    <Image
+                      source={{ uri: item.image }}
+                      style={styles.itemImage}
+                      accessibilityLabel={`Hình ảnh ${item.name}`}
+                    />
+                  </AnimatedScaleButton>
+                  <View style={styles.itemInfo}>
+                    <AnimatedScaleButton
+                      onPress={() => navigation.navigate('DrinkDetail', { drink: item })}
+                      style={styles.itemMetaTap}
+                      accessibilityLabel={`${item.name}, giá ${item.price.toLocaleString('vi-VN')} đồng`}
+                    >
                       {item.isSignature && (
                         <Badge label="ĐẶC SẢN" variant="amber" style={styles.badge} />
                       )}
@@ -251,40 +271,39 @@ export const MenuView: React.FC<MenuViewProps> = ({ route, navigation }) => {
                       <Text style={styles.itemDesc} numberOfLines={2}>
                         {item.description}
                       </Text>
-                      <View style={styles.cardFooter}>
-                        <Text style={styles.itemPrice}>
-                          {item.price.toLocaleString('vi-VN')} đ
-                        </Text>
-                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                          <AnimatedScaleButton
-                            onPress={() => handleToggleFavorite(item)}
-                            style={{
-                              width: 34,
-                              height: 34,
-                              borderRadius: radius.sm,
-                              backgroundColor: favorites.includes(item.id) ? 'rgba(239, 68, 68, 0.12)' : colors.surfaceSubtle,
-                              alignItems: 'center',
-                              justifyContent: 'center',
-                            }}
-                          >
-                            <Ionicons
-                              name={favorites.includes(item.id) ? 'heart' : 'heart-outline'}
-                              size={18}
-                              color={favorites.includes(item.id) ? colors.danger : colors.textMuted}
-                            />
-                          </AnimatedScaleButton>
-                          <AnimatedScaleButton
-                            onPress={() => handleQuickAdd(item)}
-                            style={styles.addBtn}
-                          >
-                            <Ionicons name="add" size={18} color={colors.textInverse} />
-                          </AnimatedScaleButton>
-                        </View>
+                    </AnimatedScaleButton>
+                    <View style={styles.cardFooter}>
+                      <Text style={styles.itemPrice}>
+                        {item.price.toLocaleString('vi-VN')} đ
+                      </Text>
+                      <View style={styles.cardActionRow}>
+                        <AnimatedScaleButton
+                          onPress={() => handleToggleFavorite(item)}
+                          accessibilityLabel={isFav ? `Bỏ yêu thích ${item.name}` : `Yêu thích ${item.name}`}
+                          accessibilityState={{ selected: isFav }}
+                          style={[
+                            styles.favBtn,
+                            { backgroundColor: isFav ? colors.dangerSubtle : colors.surfaceSubtle },
+                          ]}
+                        >
+                          <Ionicons
+                            name={isFav ? 'heart' : 'heart-outline'}
+                            size={18}
+                            color={isFav ? colors.danger : colors.textMuted}
+                          />
+                        </AnimatedScaleButton>
+                        <AnimatedScaleButton
+                          onPress={() => handleQuickAdd(item)}
+                          style={styles.addBtn}
+                          accessibilityLabel={`Thêm ${item.name} vào đặt bàn`}
+                        >
+                          <Ionicons name="add" size={20} color={colors.textInverse} />
+                        </AnimatedScaleButton>
                       </View>
                     </View>
-                  </BentoCard>
-                </AnimatedScaleButton>
-              </FadeInView>
+                  </View>
+                </BentoCard>
+              </View>
             );
           })}
         </View>
@@ -306,12 +325,14 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: colors.background,
   },
-  header: {
-    paddingTop: spacing.lg,
-    paddingBottom: spacing.sm,
+  headerOuter: {
     backgroundColor: colors.surface,
     borderBottomWidth: 1,
     borderBottomColor: colors.border,
+  },
+  header: {
+    paddingTop: spacing.xs,
+    paddingBottom: spacing.xs,
   },
   headerTopRow: {
     flexDirection: 'row',
@@ -323,10 +344,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.xs,
+    flexWrap: 'wrap',
   },
   backBtn: {
-    width: 38,
-    height: 38,
+    width: 44,
+    height: 44,
     borderRadius: radius.md,
     alignItems: 'center',
     justifyContent: 'center',
@@ -340,8 +362,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 4,
     backgroundColor: colors.primarySubtle,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 4,
     borderRadius: radius.full,
     borderWidth: 1,
     borderColor: colors.primary,
@@ -359,7 +381,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
     paddingHorizontal: spacing.md,
-    height: 44,
+    minHeight: 48,
   },
   searchIcon: {
     marginRight: spacing.sm,
@@ -368,9 +390,13 @@ const styles = StyleSheet.create({
     flex: 1,
     ...typography.body,
     color: colors.textPrimary,
+    minHeight: 44,
   },
   clearBtn: {
-    padding: spacing.xs,
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   categoryScroll: {
     paddingVertical: spacing.md,
@@ -380,7 +406,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: spacing.md,
-    height: 38,
+    minHeight: 44,
     borderRadius: radius.full,
     backgroundColor: colors.surfaceSubtle,
     borderWidth: 1,
@@ -392,7 +418,7 @@ const styles = StyleSheet.create({
     borderColor: colors.espresso,
   },
   categoryChipText: {
-    ...typography.caption,
+    ...typography.bodySmall,
     color: colors.textSecondary,
     fontWeight: '600',
   },
@@ -425,6 +451,10 @@ const styles = StyleSheet.create({
     marginLeft: spacing.md,
     justifyContent: 'space-between',
   },
+  itemMetaTap: {
+    alignItems: 'flex-start',
+    minHeight: 44,
+  },
   badge: {
     marginBottom: 4,
   },
@@ -441,17 +471,30 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginTop: spacing.xs,
+    marginTop: spacing.sm,
+    gap: spacing.xs,
+  },
+  cardActionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
   },
   itemPrice: {
     ...typography.bodyLarge,
     color: colors.primaryDark,
     fontWeight: '700',
   },
+  favBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: radius.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   addBtn: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     backgroundColor: colors.primary,
     alignItems: 'center',
     justifyContent: 'center',

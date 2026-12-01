@@ -1,5 +1,7 @@
-import React, { useRef } from 'react';
+import React, { useRef, useState } from 'react';
 import {
+  AccessibilityRole,
+  AccessibilityState,
   Animated,
   Pressable,
   StyleSheet,
@@ -7,8 +9,9 @@ import {
   StyleProp,
   GestureResponderEvent,
   Platform,
+  Insets,
 } from 'react-native';
-import { touchTarget } from '../theme/designTokens';
+import { colors, radius, touchTarget } from '../theme/designTokens';
 
 interface AnimatedScaleButtonProps {
   onPress?: (event: GestureResponderEvent) => void;
@@ -16,33 +19,44 @@ interface AnimatedScaleButtonProps {
   style?: StyleProp<ViewStyle>;
   scaleTo?: number;
   disabled?: boolean;
+  accessibilityLabel?: string;
+  accessibilityHint?: string;
+  accessibilityRole?: AccessibilityRole;
+  accessibilityState?: AccessibilityState;
+  selected?: boolean;
+  hitSlop?: Insets | number;
 }
 
 export const AnimatedScaleButton: React.FC<AnimatedScaleButtonProps> = ({
   onPress,
   children,
   style,
-  scaleTo = 0.96,
+  scaleTo = 0.97,
   disabled = false,
+  accessibilityLabel,
+  accessibilityHint,
+  accessibilityRole = 'button',
+  accessibilityState,
+  selected,
+  hitSlop,
 }) => {
   const scale = useRef(new Animated.Value(1)).current;
+  const [focused, setFocused] = useState(false);
 
   const handlePressIn = () => {
     if (disabled) return;
-    Animated.spring(scale, {
+    Animated.timing(scale, {
       toValue: scaleTo,
+      duration: 90,
       useNativeDriver: Platform.OS !== 'web',
-      speed: 30,
-      bounciness: 4,
     }).start();
   };
 
   const handlePressOut = () => {
-    Animated.spring(scale, {
+    Animated.timing(scale, {
       toValue: 1,
+      duration: 150,
       useNativeDriver: Platform.OS !== 'web',
-      speed: 25,
-      bounciness: 4,
     }).start();
   };
 
@@ -51,10 +65,25 @@ export const AnimatedScaleButton: React.FC<AnimatedScaleButtonProps> = ({
       onPress={onPress}
       onPressIn={handlePressIn}
       onPressOut={handlePressOut}
+      onFocus={() => setFocused(true)}
+      onBlur={() => setFocused(false)}
       disabled={disabled}
-      style={({ pressed }) => [styles.touchable, { opacity: disabled ? 0.5 : pressed ? 0.95 : 1 }]}
+      hitSlop={hitSlop ?? 4}
+      accessibilityRole={accessibilityRole}
+      accessibilityLabel={accessibilityLabel}
+      accessibilityHint={accessibilityHint}
+      accessibilityState={{ disabled, selected, ...accessibilityState }}
+      style={({ pressed }) => [
+        styles.touchable,
+        Platform.OS === 'web' &&
+          ({
+            cursor: disabled ? 'not-allowed' : 'pointer',
+          } as any),
+        focused && styles.focusedRing,
+        { opacity: disabled ? 0.5 : pressed ? 0.92 : 1 },
+      ]}
     >
-      <Animated.View style={[{ transform: [{ scale }] }, style]}>
+      <Animated.View style={[styles.inner, { transform: [{ scale }] }, style]}>
         {children}
       </Animated.View>
     </Pressable>
@@ -66,6 +95,15 @@ const styles = StyleSheet.create({
     minHeight: touchTarget.minHeight,
     minWidth: touchTarget.minWidth,
     justifyContent: 'center',
+    borderRadius: radius.md,
+  },
+  inner: {
+    minHeight: touchTarget.minHeight,
+    justifyContent: 'center',
+  },
+  focusedRing: {
+    borderWidth: 2,
+    borderColor: colors.borderActive,
   },
 });
 

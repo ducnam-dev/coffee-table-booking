@@ -3,9 +3,8 @@ import { View, Text, ScrollView, Image, StyleSheet, Alert } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { colors, radius, spacing, typography, shadows } from '../../theme/designTokens';
+import { useResponsive } from '../../theme/responsive';
 import { AnimatedScaleButton } from '../../components/AnimatedScaleButton';
-import { FadeInView } from '../../components/FadeInView';
-import { BentoCard } from '../../components/BentoCard';
 import { Badge } from '../../components/Badge';
 import { useAppDispatch, useAppSelector } from '../../store';
 import { addToCart } from '../../store/slices/menuSlice';
@@ -22,6 +21,7 @@ export const DrinkDetailView: React.FC<DrinkDetailViewProps> = ({ route, navigat
   const { drink } = route.params;
   const dispatch = useAppDispatch();
   const insets = useSafeAreaInsets();
+  const responsive = useResponsive();
   const user = useAppSelector((state) => state.auth.user);
   const favorites = useAppSelector((state) => state.tracking.favorites);
 
@@ -111,20 +111,28 @@ export const DrinkDetailView: React.FC<DrinkDetailViewProps> = ({ route, navigat
         contentContainerStyle={[
           styles.scroll,
           { paddingBottom: 100 + Math.max(insets.bottom, 12) },
+          responsive.pageContainerStyle,
         ]}
       >
         {/* Cover Image & Header Controls */}
         <View style={styles.imageContainer}>
-          <Image source={{ uri: drink.image }} style={styles.heroImage} />
+          <Image
+            source={{ uri: drink.image }}
+            style={styles.heroImage}
+            accessibilityLabel={`Hình ảnh ${drink.name}`}
+          />
           <AnimatedScaleButton
             onPress={() => navigation.goBack()}
-            style={[styles.backBtn, { top: Math.max(insets.top + 8, 48) }]}
+            style={[styles.backBtn, { top: Math.max(insets.top + 8, 24) }]}
+            accessibilityLabel="Quay lại"
           >
             <Ionicons name="arrow-back" size={22} color={colors.textPrimary} />
           </AnimatedScaleButton>
           <AnimatedScaleButton
             onPress={handleToggleFavorite}
-            style={[styles.favTopBtn, { top: Math.max(insets.top + 8, 48) }]}
+            style={[styles.favTopBtn, { top: Math.max(insets.top + 8, 24) }]}
+            accessibilityLabel={isFavorite ? `Bỏ yêu thích ${drink.name}` : `Yêu thích ${drink.name}`}
+            accessibilityState={{ selected: isFavorite }}
           >
             <Ionicons
               name={isFavorite ? 'heart' : 'heart-outline'}
@@ -134,21 +142,21 @@ export const DrinkDetailView: React.FC<DrinkDetailViewProps> = ({ route, navigat
           </AnimatedScaleButton>
         </View>
 
-        <View style={styles.contentWrap}>
-          <FadeInView>
+        <View style={[styles.contentWrap, { paddingHorizontal: responsive.horizontalPadding }]}>
+          <View>
             <View style={styles.titleRow}>
               <View style={styles.titleCol}>
                 {drink.isSignature && <Badge label="ĐẶC SẢN NỔI BẬT" variant="amber" style={styles.badge} />}
-                <Text style={styles.drinkName}>{drink.name}</Text>
+                <Text style={styles.drinkName} accessibilityRole="header">{drink.name}</Text>
               </View>
               <Text style={styles.price}>{drink.price.toLocaleString('vi-VN')} đ</Text>
             </View>
 
             <Text style={styles.description}>{drink.description}</Text>
-          </FadeInView>
+          </View>
 
           {/* Size Selection */}
-          <FadeInView delay={60} style={styles.sectionCard}>
+          <View style={styles.sectionCard}>
             <Text style={styles.sectionTitle}>Chọn Kích Thước (Size)</Text>
             <View style={styles.optionsRow}>
               {(['M', 'L'] as const).map((s) => (
@@ -156,6 +164,8 @@ export const DrinkDetailView: React.FC<DrinkDetailViewProps> = ({ route, navigat
                   key={s}
                   onPress={() => setSize(s)}
                   style={[styles.optionBtn, size === s && styles.optionBtnActive]}
+                  accessibilityLabel={`Size ${s}${s === 'L' ? ', thêm 8.000 đồng' : ''}`}
+                  accessibilityState={{ selected: size === s }}
                 >
                   <Text style={[styles.optionBtnText, size === s && styles.optionBtnTextActive]}>
                     Size {s} {s === 'L' ? '(+8.000 đ)' : ''}
@@ -163,10 +173,10 @@ export const DrinkDetailView: React.FC<DrinkDetailViewProps> = ({ route, navigat
                 </AnimatedScaleButton>
               ))}
             </View>
-          </FadeInView>
+          </View>
 
           {/* Sugar Selection */}
-          <FadeInView delay={120} style={styles.sectionCard}>
+          <View style={styles.sectionCard}>
             <Text style={styles.sectionTitle}>Độ Ngọt (Lượng Đường)</Text>
             <View style={styles.optionsRow}>
               {sugarOptions.map((s) => (
@@ -174,6 +184,8 @@ export const DrinkDetailView: React.FC<DrinkDetailViewProps> = ({ route, navigat
                   key={s}
                   onPress={() => setSugar(s)}
                   style={[styles.optionBtnSmall, sugar === s && styles.optionBtnActive]}
+                  accessibilityLabel={`Lượng đường ${s}`}
+                  accessibilityState={{ selected: sugar === s }}
                 >
                   <Text style={[styles.optionBtnText, sugar === s && styles.optionBtnTextActive]}>
                     {s}
@@ -181,10 +193,10 @@ export const DrinkDetailView: React.FC<DrinkDetailViewProps> = ({ route, navigat
                 </AnimatedScaleButton>
               ))}
             </View>
-          </FadeInView>
+          </View>
 
           {/* Ice Selection */}
-          <FadeInView delay={180} style={styles.sectionCard}>
+          <View style={styles.sectionCard}>
             <Text style={styles.sectionTitle}>Lượng Đá</Text>
             <View style={styles.optionsRow}>
               {iceOptions.map((i) => (
@@ -192,6 +204,8 @@ export const DrinkDetailView: React.FC<DrinkDetailViewProps> = ({ route, navigat
                   key={i}
                   onPress={() => setIce(i)}
                   style={[styles.optionBtnSmall, ice === i && styles.optionBtnActive]}
+                  accessibilityLabel={`Lượng đá ${i}`}
+                  accessibilityState={{ selected: ice === i }}
                 >
                   <Text style={[styles.optionBtnText, ice === i && styles.optionBtnTextActive]}>
                     {i}
@@ -199,10 +213,10 @@ export const DrinkDetailView: React.FC<DrinkDetailViewProps> = ({ route, navigat
                 </AnimatedScaleButton>
               ))}
             </View>
-          </FadeInView>
+          </View>
 
           {/* Toppings Selection */}
-          <FadeInView delay={240} style={styles.sectionCard}>
+          <View style={styles.sectionCard}>
             <Text style={styles.sectionTitle}>Topping Thêm</Text>
             <View style={styles.toppingsList}>
               {toppingList.map((top) => {
@@ -212,6 +226,8 @@ export const DrinkDetailView: React.FC<DrinkDetailViewProps> = ({ route, navigat
                     key={top.name}
                     onPress={() => toggleTopping(top.name)}
                     style={[styles.toppingItem, isChecked && styles.toppingItemActive]}
+                    accessibilityLabel={`Topping ${top.name}, thêm ${top.price.toLocaleString('vi-VN')} đồng`}
+                    accessibilityState={{ checked: isChecked }}
                   >
                     <View style={styles.toppingLeft}>
                       <Ionicons
@@ -226,7 +242,7 @@ export const DrinkDetailView: React.FC<DrinkDetailViewProps> = ({ route, navigat
                 );
               })}
             </View>
-          </FadeInView>
+          </View>
 
           {/* Quantity Selector */}
           <View style={styles.qtyRow}>
@@ -235,11 +251,16 @@ export const DrinkDetailView: React.FC<DrinkDetailViewProps> = ({ route, navigat
               <AnimatedScaleButton
                 onPress={() => setQuantity(Math.max(1, quantity - 1))}
                 style={styles.qtyBtn}
+                accessibilityLabel="Giảm số lượng"
               >
                 <Ionicons name="remove" size={18} color={colors.textPrimary} />
               </AnimatedScaleButton>
               <Text style={styles.qtyValue}>{quantity}</Text>
-              <AnimatedScaleButton onPress={() => setQuantity(quantity + 1)} style={styles.qtyBtn}>
+              <AnimatedScaleButton
+                onPress={() => setQuantity(quantity + 1)}
+                style={styles.qtyBtn}
+                accessibilityLabel="Tăng số lượng"
+              >
                 <Ionicons name="add" size={18} color={colors.textPrimary} />
               </AnimatedScaleButton>
             </View>
@@ -248,23 +269,31 @@ export const DrinkDetailView: React.FC<DrinkDetailViewProps> = ({ route, navigat
       </ScrollView>
 
       {/* Bottom Sticky Action Bar */}
-      <View
-        style={[
-          styles.bottomBar,
-          {
-            height: 56 + Math.max(insets.bottom, 12),
-            paddingBottom: Math.max(insets.bottom, 12),
-          },
-        ]}
-      >
-        <View style={styles.bottomBarLeft}>
-          <Text style={styles.bottomBarTotalLabel}>Tổng số tiền</Text>
-          <Text style={styles.bottomBarTotalPrice}>{finalPrice.toLocaleString('vi-VN')} đ</Text>
+      <View style={styles.bottomBarOuter}>
+        <View
+          style={[
+            styles.bottomBar,
+            {
+              minHeight: 68 + Math.max(insets.bottom, 12),
+              paddingBottom: Math.max(insets.bottom, 12),
+              paddingHorizontal: responsive.horizontalPadding,
+            },
+            responsive.pageContainerStyle,
+          ]}
+        >
+          <View style={styles.bottomBarLeft}>
+            <Text style={styles.bottomBarTotalLabel}>Tổng số tiền</Text>
+            <Text style={styles.bottomBarTotalPrice}>{finalPrice.toLocaleString('vi-VN')} đ</Text>
+          </View>
+          <AnimatedScaleButton
+            onPress={handleAddToCart}
+            style={styles.orderBtn}
+            accessibilityLabel={`Thêm ${quantity} ${drink.name} vào giỏ với giá ${finalPrice.toLocaleString('vi-VN')} đồng`}
+          >
+            <Ionicons name="cart-outline" size={20} color={colors.textInverse} />
+            <Text style={styles.orderBtnText}>Thêm Vào Giỏ</Text>
+          </AnimatedScaleButton>
         </View>
-        <AnimatedScaleButton onPress={handleAddToCart} style={styles.orderBtn}>
-          <Ionicons name="cart-outline" size={20} color={colors.textInverse} />
-          <Text style={styles.orderBtnText}>Thêm Vào Giỏ</Text>
-        </AnimatedScaleButton>
       </View>
     </View>
   );
@@ -290,7 +319,7 @@ const styles = StyleSheet.create({
   },
   backBtn: {
     position: 'absolute',
-    top: 48,
+    top: 24,
     left: spacing.lg,
     width: 44,
     height: 44,
@@ -302,7 +331,7 @@ const styles = StyleSheet.create({
   },
   favTopBtn: {
     position: 'absolute',
-    top: 48,
+    top: 24,
     right: spacing.lg,
     width: 44,
     height: 44,
@@ -313,7 +342,7 @@ const styles = StyleSheet.create({
     ...shadows.medium,
   },
   contentWrap: {
-    padding: spacing.xl,
+    paddingVertical: spacing.xl,
     backgroundColor: colors.background,
     borderTopLeftRadius: radius.xl,
     borderTopRightRadius: radius.xl,
@@ -323,6 +352,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'flex-start',
+    gap: spacing.sm,
   },
   titleCol: {
     flex: 1,
@@ -342,7 +372,7 @@ const styles = StyleSheet.create({
     ...typography.body,
     marginTop: spacing.sm,
     color: colors.textSecondary,
-    lineHeight: 22,
+    lineHeight: 24,
   },
   sectionCard: {
     marginTop: spacing.xl,
@@ -364,7 +394,8 @@ const styles = StyleSheet.create({
   },
   optionBtn: {
     flex: 1,
-    height: 44,
+    minWidth: 120,
+    minHeight: 44,
     borderRadius: radius.md,
     backgroundColor: colors.surfaceSubtle,
     borderWidth: 1,
@@ -375,7 +406,7 @@ const styles = StyleSheet.create({
   },
   optionBtnSmall: {
     paddingHorizontal: spacing.md,
-    height: 38,
+    minHeight: 44,
     borderRadius: radius.md,
     backgroundColor: colors.surfaceSubtle,
     borderWidth: 1,
@@ -388,7 +419,7 @@ const styles = StyleSheet.create({
     borderColor: colors.espresso,
   },
   optionBtnText: {
-    ...typography.caption,
+    ...typography.bodySmall,
     color: colors.textSecondary,
     fontWeight: '600',
   },
@@ -397,12 +428,13 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   toppingsList: {
-    gap: spacing.xs,
+    gap: spacing.sm,
   },
   toppingItem: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    minHeight: 44,
     paddingVertical: spacing.sm,
     paddingHorizontal: spacing.sm,
     borderRadius: radius.md,
@@ -415,6 +447,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.xs,
+    flex: 1,
   },
   toppingName: {
     ...typography.bodySmall,
@@ -444,8 +477,8 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
   },
   qtyBtn: {
-    width: 40,
-    height: 40,
+    width: 44,
+    height: 44,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -454,21 +487,22 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     paddingHorizontal: spacing.md,
   },
-  bottomBar: {
+  bottomBarOuter: {
     position: 'absolute',
     bottom: 0,
     left: 0,
     right: 0,
-    height: 85,
     backgroundColor: colors.surface,
     borderTopWidth: 1,
     borderTopColor: colors.border,
+    ...shadows.medium,
+  },
+  bottomBar: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: spacing.xl,
-    paddingBottom: spacing.sm,
-    ...shadows.medium,
+    paddingTop: spacing.sm,
+    gap: spacing.md,
   },
   bottomBarLeft: {
     flex: 1,
@@ -483,7 +517,7 @@ const styles = StyleSheet.create({
   },
   orderBtn: {
     backgroundColor: colors.primary,
-    height: 48,
+    minHeight: 48,
     paddingHorizontal: spacing.xl,
     borderRadius: radius.md,
     flexDirection: 'row',

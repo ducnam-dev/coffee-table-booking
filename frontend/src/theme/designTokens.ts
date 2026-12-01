@@ -26,12 +26,13 @@ export const touchTarget = {
 } as const;
 
 export const colors = {
-  // Brand - Roasted Amber & Caramel
-  primary: '#D97706',
-  primaryDark: '#B45309',
+  // Brand - Roasted Amber & Caramel (WCAG AA contrast compliant)
+  primary: '#B45309',         // Contrast 5.02:1 with #FFFFFF
+  primaryDark: '#92400E',     // Contrast 7.05:1 with #FFFFFF & 6.48:1 on #FEF3C7
   primaryLight: '#F59E0B',
   primarySubtle: '#FEF3C7',
-  
+  accentHighlight: '#FDE68A',
+
   // Heritage Espresso Roast
   espressoDark: '#19110B',
   espresso: '#2C1810',
@@ -44,25 +45,29 @@ export const colors = {
   surfaceSubtle: '#F9F5EE',
   surfaceElevated: '#FFFFFF',
   surfaceDark: '#2C1810',
+  surfaceInverseTranslucent: 'rgba(255, 255, 255, 0.12)',
+  overlay: 'rgba(28, 19, 14, 0.52)',
 
   // High-Contrast Editorial Typography (WCAG AA compliant ≥ 4.5:1)
-  textPrimary: '#1C1917',     // Contrast 13.8:1 on cream
-  textSecondary: '#574B45',   // Contrast 6.2:1 on cream
-  textMuted: '#8C7E76',       // Caption/placeholder
+  textPrimary: '#1C1917',     // Contrast 17.4:1 on white, 16.8:1 on cream
+  textSecondary: '#574B45',   // Contrast 8.1:1 on white, 7.8:1 on cream
+  textMuted: '#6B5B53',       // Contrast 6.45:1 on white, 5.92:1 on surfaceSubtle
   textInverse: '#FFFFFF',
   textInverseMuted: '#E6D7CD',
 
-  // Borders - Hairline warm organic, not harsh gray
-  border: 'rgba(44, 24, 16, 0.08)',
-  borderMedium: 'rgba(44, 24, 16, 0.15)',
-  borderActive: '#D97706',
+  // Borders - Hairline warm organic
+  border: 'rgba(44, 24, 16, 0.1)',
+  borderMedium: 'rgba(44, 24, 16, 0.18)',
+  borderStrong: 'rgba(180, 83, 9, 0.28)',
+  borderInverse: 'rgba(255, 255, 255, 0.22)',
+  borderActive: '#B45309',
 
-  // Semantic Status
+  // Semantic Status (All ≥ 4.5:1 against their subtle backgrounds & white)
   success: '#15803D',
   successSubtle: '#DCFCE7',
   danger: '#B91C1C',
   dangerSubtle: '#FEE2E2',
-  warning: '#D97706',
+  warning: '#92400E',
   warningSubtle: '#FEF3C7',
   info: '#1D4ED8',
   infoSubtle: '#DBEAFE',
@@ -74,60 +79,59 @@ export const colors = {
 export const typography = {
   display: {
     fontSize: 28,
-    lineHeight: 34,
+    lineHeight: 36,
     fontWeight: '800' as const,
     letterSpacing: -0.5,
     color: colors.textPrimary,
   },
   h1: {
     fontSize: 22,
-    lineHeight: 28,
+    lineHeight: 30,
     fontWeight: '700' as const,
     letterSpacing: -0.3,
     color: colors.textPrimary,
   },
   h2: {
     fontSize: 18,
-    lineHeight: 24,
+    lineHeight: 26,
     fontWeight: '700' as const,
     color: colors.textPrimary,
   },
   h3: {
     fontSize: 16,
-    lineHeight: 22,
-    fontWeight: '600' as const,
+    lineHeight: 24,
+    fontWeight: '700' as const,
     color: colors.textPrimary,
   },
   bodyLarge: {
-    fontSize: 15,
-    lineHeight: 22,
-    fontWeight: '500' as const,
+    fontSize: 16,
+    lineHeight: 24,
+    fontWeight: '600' as const,
     color: colors.textPrimary,
   },
   body: {
-    fontSize: 14,
-    lineHeight: 20,
+    fontSize: 16,
+    lineHeight: 24,
     fontWeight: '400' as const,
     color: colors.textSecondary,
   },
   bodySmall: {
-    fontSize: 13,
-    lineHeight: 18,
+    fontSize: 14,
+    lineHeight: 21,
     fontWeight: '400' as const,
     color: colors.textSecondary,
   },
   caption: {
-    fontSize: 12,
-    lineHeight: 16,
+    fontSize: 13,
+    lineHeight: 19,
     fontWeight: '500' as const,
     color: colors.textMuted,
   },
   overline: {
-    fontSize: 11,
-    lineHeight: 14,
+    fontSize: 12,
+    lineHeight: 16,
     fontWeight: '700' as const,
-    letterSpacing: 0.8,
-    textTransform: 'uppercase' as const,
+    letterSpacing: 0.6,
     color: colors.primaryDark,
   },
 };

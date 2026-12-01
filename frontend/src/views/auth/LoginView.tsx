@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -8,10 +8,10 @@ import {
   KeyboardAvoidingView,
   Platform,
   ScrollView,
-  Alert,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { colors, radius, spacing, typography, shadows, touchTarget } from '../../theme/designTokens';
+import { colors, radius, spacing, typography, shadows } from '../../theme/designTokens';
+import { useResponsive } from '../../theme/responsive';
 import { AnimatedScaleButton } from '../../components/AnimatedScaleButton';
 import { FadeInView } from '../../components/FadeInView';
 import { AuthPresenter, AuthViewInterface } from '../../presenters/AuthPresenter';
@@ -25,22 +25,39 @@ interface LoginViewProps {
 
 export const LoginView: React.FC<LoginViewProps> = ({ navigation }) => {
   const dispatch = useAppDispatch();
+  const responsive = useResponsive();
+  const usernameRef = useRef<React.ComponentRef<typeof TextInput>>(null);
+  const passwordRef = useRef<React.ComponentRef<typeof TextInput>>(null);
+
   const [username, setUsername] = useState('customer');
   const [password, setPassword] = useState('customer');
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [errorMessage, setErrorMessage] = useState('');
 
   const viewCallbacks: AuthViewInterface = {
     showLoading: (l) => setLoading(l),
-    showError: (msg) => Alert.alert('Thông báo', msg),
+    showError: (msg) => {
+      setErrorMessage(msg);
+      if (!username.trim()) {
+        usernameRef.current?.focus();
+      } else {
+        passwordRef.current?.focus();
+      }
+    },
     onLoginSuccess: (user: User) => {
+      setErrorMessage('');
       dispatch(setUser(user));
-      // AppNavigator tự động chuyển sang CustomerTabs hoặc AdminDashboard dựa theo user.role và isAuthenticated
     },
     onRegisterSuccess: () => {},
   };
 
   const presenter = new AuthPresenter(viewCallbacks);
+
+  const handleSubmit = () => {
+    setErrorMessage('');
+    presenter.handleLogin(username, password);
+  };
 
   return (
     <KeyboardAvoidingView
@@ -48,103 +65,150 @@ export const LoginView: React.FC<LoginViewProps> = ({ navigation }) => {
       style={styles.keyboardContainer}
     >
       <ScrollView
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[
+          styles.scrollContent,
+          { paddingHorizontal: responsive.horizontalPadding },
+        ]}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        <FadeInView style={styles.headerBlock}>
-          <View style={styles.badgeWrap}>
-            <Ionicons name="cafe" size={24} color={colors.primary} />
-            <Text style={styles.badgeText}>PAM COFFEE & TEA</Text>
-          </View>
-          <Text style={styles.mainTitle}>Chào mừng trở lại</Text>
-          <Text style={styles.subTitle}>
-            Không gian thưởng thức cà phê đặc sản và trà hảo hạng
-          </Text>
-        </FadeInView>
+        <View style={[styles.formShell, { maxWidth: responsive.formMaxWidth }]}>
+          <FadeInView style={styles.headerBlock}>
+            <View style={styles.logoCircle}>
+              <Ionicons name="cafe" size={28} color={colors.primaryDark} />
+            </View>
+            <Text accessibilityRole="header" style={styles.mainTitle}>
+              Chào mừng trở lại
+            </Text>
+            <Text style={styles.subTitle}>
+              Pam Coffee & Tea — Không gian thưởng thức cà phê đặc sản và trà hảo hạng
+            </Text>
+          </FadeInView>
 
-        <FadeInView delay={100} style={styles.formCard}>
-          <Text style={styles.inputLabel}>Tên đăng nhập / Số điện thoại</Text>
-          <View style={styles.inputWrapper}>
-            <Ionicons name="person-outline" size={20} color={colors.textMuted} style={styles.inputIcon} />
-            <TextInput
-              style={styles.textInput}
-              value={username}
-              onChangeText={setUsername}
-              placeholder="Nhập username (vd: customer, manager)"
-              placeholderTextColor={colors.textMuted}
-              autoCapitalize="none"
-            />
-          </View>
-
-          <Text style={[styles.inputLabel, { marginTop: spacing.lg }]}>Mật khẩu</Text>
-          <View style={styles.inputWrapper}>
-            <Ionicons name="lock-closed-outline" size={20} color={colors.textMuted} style={styles.inputIcon} />
-            <TextInput
-              style={styles.textInput}
-              value={password}
-              onChangeText={setPassword}
-              placeholder="Nhập mật khẩu"
-              placeholderTextColor={colors.textMuted}
-              secureTextEntry={!showPassword}
-            />
-            <AnimatedScaleButton
-              onPress={() => setShowPassword(!showPassword)}
-              style={styles.eyeBtn}
-            >
-              <Ionicons
-                name={showPassword ? 'eye-off-outline' : 'eye-outline'}
-                size={20}
-                color={colors.textSecondary}
+          <View style={styles.formCard}>
+            <Text nativeID="login-username-label" style={styles.inputLabel}>
+              Tên đăng nhập hoặc số điện thoại
+            </Text>
+            <View style={[styles.inputWrapper, errorMessage && !username.trim() ? styles.inputWrapperError : null]}>
+              <Ionicons name="person-outline" size={20} color={colors.textMuted} style={styles.inputIcon} />
+              <TextInput
+                ref={usernameRef}
+                accessibilityLabel="Tên đăng nhập hoặc số điện thoại"
+                style={styles.textInput}
+                value={username}
+                onChangeText={(val) => {
+                  setUsername(val);
+                  if (errorMessage) setErrorMessage('');
+                }}
+                placeholder="Ví dụ: customer hoặc manager"
+                placeholderTextColor={colors.textMuted}
+                autoCapitalize="none"
+                autoComplete="username"
+                inputMode="text"
+                returnKeyType="next"
+                onSubmitEditing={() => passwordRef.current?.focus()}
               />
-            </AnimatedScaleButton>
-          </View>
+            </View>
 
-          <AnimatedScaleButton
-            onPress={() => presenter.handleLogin(username, password)}
-            style={styles.submitBtn}
-            disabled={loading}
-          >
-            {loading ? (
-              <ActivityIndicator color={colors.textInverse} />
-            ) : (
-              <Text style={styles.submitBtnText}>Đăng Nhập Ngay</Text>
-            )}
-          </AnimatedScaleButton>
+            <Text nativeID="login-password-label" style={[styles.inputLabel, { marginTop: spacing.lg }]}>
+              Mật khẩu
+            </Text>
+            <View style={[styles.inputWrapper, errorMessage && username.trim() ? styles.inputWrapperError : null]}>
+              <Ionicons name="lock-closed-outline" size={20} color={colors.textMuted} style={styles.inputIcon} />
+              <TextInput
+                ref={passwordRef}
+                accessibilityLabel="Mật khẩu"
+                style={styles.textInput}
+                value={password}
+                onChangeText={(val) => {
+                  setPassword(val);
+                  if (errorMessage) setErrorMessage('');
+                }}
+                placeholder="Nhập mật khẩu của bạn"
+                placeholderTextColor={colors.textMuted}
+                secureTextEntry={!showPassword}
+                autoComplete="current-password"
+                returnKeyType="done"
+                onSubmitEditing={handleSubmit}
+              />
+              <AnimatedScaleButton
+                onPress={() => setShowPassword(!showPassword)}
+                accessibilityLabel={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+                style={styles.eyeBtn}
+              >
+                <Ionicons
+                  name={showPassword ? 'eye-off-outline' : 'eye-outline'}
+                  size={20}
+                  color={colors.textSecondary}
+                />
+              </AnimatedScaleButton>
+            </View>
 
-          <View style={styles.dividerRow}>
-            <View style={styles.dividerLine} />
-            <Text style={styles.dividerText}>HOẶC TRẢI NGHIỆM NHANH</Text>
-            <View style={styles.dividerLine} />
-          </View>
+            {errorMessage ? (
+              <View accessibilityLiveRegion="polite" style={styles.errorBanner}>
+                <Ionicons name="alert-circle-outline" size={18} color={colors.danger} />
+                <Text style={styles.errorBannerText}>{errorMessage}</Text>
+              </View>
+            ) : null}
 
-          <View style={styles.quickLoginRow}>
             <AnimatedScaleButton
-              onPress={() => presenter.quickDemoLogin('customer')}
-              style={[styles.quickBtn, styles.quickCustomerBtn]}
+              onPress={handleSubmit}
+              accessibilityLabel="Đăng nhập vào tài khoản"
+              style={styles.submitBtn}
+              disabled={loading}
             >
-              <Ionicons name="person" size={16} color={colors.primaryDark} />
-              <Text style={styles.quickBtnCustomerText}>Khách Demo</Text>
+              {loading ? (
+                <ActivityIndicator color={colors.textInverse} />
+              ) : (
+                <Text style={styles.submitBtnText}>Đăng Nhập</Text>
+              )}
             </AnimatedScaleButton>
 
+            <View style={styles.dividerRow}>
+              <View style={styles.dividerLine} />
+              <Text style={styles.dividerText}>Tài khoản dùng thử</Text>
+              <View style={styles.dividerLine} />
+            </View>
+
+            <View style={styles.quickLoginRow}>
+              <AnimatedScaleButton
+                onPress={() => {
+                  setErrorMessage('');
+                  presenter.quickDemoLogin('customer');
+                }}
+                accessibilityLabel="Đăng nhập nhanh vai trò Khách hàng"
+                style={[styles.quickBtn, styles.quickCustomerBtn]}
+                disabled={loading}
+              >
+                <Ionicons name="person-outline" size={16} color={colors.primaryDark} />
+                <Text style={styles.quickBtnCustomerText}>Khách Demo</Text>
+              </AnimatedScaleButton>
+
+              <AnimatedScaleButton
+                onPress={() => {
+                  setErrorMessage('');
+                  presenter.quickDemoLogin('manager');
+                }}
+                accessibilityLabel="Đăng nhập nhanh vai trò Quản lý"
+                style={[styles.quickBtn, styles.quickAdminBtn]}
+                disabled={loading}
+              >
+                <Ionicons name="shield-checkmark-outline" size={16} color={colors.textInverse} />
+                <Text style={styles.quickBtnAdminText}>Quản Lý Demo</Text>
+              </AnimatedScaleButton>
+            </View>
+          </View>
+
+          <View style={styles.registerFooter}>
+            <Text style={styles.footerText}>Chưa có tài khoản?</Text>
             <AnimatedScaleButton
-              onPress={() => presenter.quickDemoLogin('manager')}
-              style={[styles.quickBtn, styles.quickAdminBtn]}
+              onPress={() => navigation.navigate('Register')}
+              accessibilityLabel="Chuyển đến trang đăng ký tài khoản mới"
+              style={styles.registerLink}
             >
-              <Ionicons name="shield-checkmark" size={16} color={colors.textInverse} />
-              <Text style={styles.quickBtnAdminText}>Quản Lý Demo</Text>
+              <Text style={styles.registerLinkText}>Đăng ký tài khoản</Text>
             </AnimatedScaleButton>
           </View>
-        </FadeInView>
-
-        <View style={styles.registerFooter}>
-          <Text style={styles.footerText}>Chưa có tài khoản?</Text>
-          <AnimatedScaleButton
-            onPress={() => navigation.navigate('Register')}
-            style={styles.registerLink}
-          >
-            <Text style={styles.registerLinkText}>Đăng ký ngay</Text>
-          </AnimatedScaleButton>
         </View>
       </ScrollView>
     </KeyboardAvoidingView>
@@ -159,25 +223,26 @@ const styles = StyleSheet.create({
   scrollContent: {
     flexGrow: 1,
     justifyContent: 'center',
-    paddingHorizontal: spacing.xl,
     paddingVertical: spacing.xxxl,
+  },
+  formShell: {
+    width: '100%',
+    alignSelf: 'center',
   },
   headerBlock: {
     alignItems: 'center',
     marginBottom: spacing.xxl,
   },
-  badgeWrap: {
-    flexDirection: 'row',
-    alignItems: 'center',
+  logoCircle: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
     backgroundColor: colors.primarySubtle,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.xs,
-    borderRadius: radius.full,
+    borderWidth: 1,
+    borderColor: colors.borderStrong,
+    alignItems: 'center',
+    justifyContent: 'center',
     marginBottom: spacing.md,
-  },
-  badgeText: {
-    ...typography.overline,
-    marginLeft: spacing.xs,
   },
   mainTitle: {
     ...typography.display,
@@ -187,7 +252,7 @@ const styles = StyleSheet.create({
     ...typography.body,
     textAlign: 'center',
     marginTop: spacing.xs,
-    maxWidth: 280,
+    maxWidth: 340,
   },
   formCard: {
     backgroundColor: colors.surface,
@@ -198,7 +263,7 @@ const styles = StyleSheet.create({
     ...shadows.medium,
   },
   inputLabel: {
-    ...typography.caption,
+    ...typography.bodySmall,
     color: colors.textPrimary,
     fontWeight: '700',
     marginBottom: spacing.xs,
@@ -210,8 +275,13 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
     borderWidth: 1,
     borderColor: colors.border,
-    paddingHorizontal: spacing.md,
-    height: 48,
+    paddingLeft: spacing.md,
+    paddingRight: spacing.xs,
+    minHeight: 48,
+  },
+  inputWrapperError: {
+    borderColor: colors.danger,
+    borderWidth: 1.5,
   },
   inputIcon: {
     marginRight: spacing.sm,
@@ -220,13 +290,32 @@ const styles = StyleSheet.create({
     flex: 1,
     ...typography.body,
     color: colors.textPrimary,
+    minHeight: 48,
   },
   eyeBtn: {
-    padding: spacing.xs,
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  errorBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    backgroundColor: colors.dangerSubtle,
+    padding: spacing.md,
+    borderRadius: radius.md,
+    marginTop: spacing.md,
+  },
+  errorBannerText: {
+    ...typography.bodySmall,
+    color: colors.danger,
+    fontWeight: '600',
+    flex: 1,
   },
   submitBtn: {
     backgroundColor: colors.primary,
-    height: 50,
+    minHeight: 50,
     borderRadius: radius.md,
     alignItems: 'center',
     justifyContent: 'center',
@@ -252,8 +341,7 @@ const styles = StyleSheet.create({
     ...typography.caption,
     color: colors.textMuted,
     marginHorizontal: spacing.sm,
-    fontSize: 10,
-    letterSpacing: 0.5,
+    fontWeight: '600',
   },
   quickLoginRow: {
     flexDirection: 'row',
@@ -261,17 +349,18 @@ const styles = StyleSheet.create({
   },
   quickBtn: {
     flex: 1,
-    height: 44,
+    minHeight: 46,
     borderRadius: radius.md,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: spacing.xs,
+    paddingHorizontal: spacing.sm,
   },
   quickCustomerBtn: {
     backgroundColor: colors.primarySubtle,
     borderWidth: 1,
-    borderColor: 'rgba(217, 119, 6, 0.2)',
+    borderColor: colors.borderStrong,
   },
   quickAdminBtn: {
     backgroundColor: colors.espresso,
@@ -291,13 +380,13 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     marginTop: spacing.xxl,
+    gap: spacing.xs,
   },
   footerText: {
     ...typography.body,
   },
   registerLink: {
-    marginLeft: spacing.xs,
-    padding: spacing.xs,
+    paddingHorizontal: spacing.sm,
   },
   registerLinkText: {
     ...typography.bodyLarge,

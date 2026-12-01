@@ -6,16 +6,18 @@ import {
   StyleSheet,
   ActivityIndicator,
   Alert,
+  RefreshControl,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { colors, radius, spacing, typography } from '../../theme/designTokens';
+import { useResponsive } from '../../theme/responsive';
 import { AnimatedScaleButton } from '../../components/AnimatedScaleButton';
-import { FadeInView } from '../../components/FadeInView';
 import { BentoCard } from '../../components/BentoCard';
 import { Badge } from '../../components/Badge';
 import { ReservationModel } from '../../models/ReservationModel';
 import { getApiErrorMessage } from '../../config/axiosClient';
+import { Reservation, ReservationStatus } from '../../types';
 
 const STATUS_LABEL: Record<string, string> = {
   PENDING: 'Chờ duyệt',
@@ -23,18 +25,24 @@ const STATUS_LABEL: Record<string, string> = {
   COMPLETED: 'Khách đã đến',
   CANCELLED: 'Đã hủy',
 };
-import { Reservation, ReservationStatus } from '../../types';
 
 export const AdminBookingsView: React.FC<{ navigation: any }> = ({ navigation }) => {
+  const responsive = useResponsive();
   const [reservations, setReservations] = useState<Reservation[]>([]);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [updatingId, setUpdatingId] = useState<number | null>(null);
   const [filter, setFilter] = useState<ReservationStatus | 'ALL'>('ALL');
 
-  const loadData = async () => {
-    setLoading(true);
-    const data = await ReservationModel.getAllReservations();
-    setReservations(data);
-    setLoading(false);
+  const loadData = async (isRefresh = false) => {
+    isRefresh ? setRefreshing(true) : setLoading(true);
+    try {
+      const data = await ReservationModel.getAllReservations();
+      setReservations(data);
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
   };
 
   useEffect(() => {
@@ -42,12 +50,15 @@ export const AdminBookingsView: React.FC<{ navigation: any }> = ({ navigation })
   }, []);
 
   const handleUpdateStatus = async (id: number, status: ReservationStatus) => {
+    setUpdatingId(id);
     try {
       await ReservationModel.updateStatus(id, status);
       await loadData();
       Alert.alert('Thành công', `Đơn đã chuyển sang "${STATUS_LABEL[status]}"`);
     } catch (err) {
       Alert.alert('Lỗi', getApiErrorMessage(err, 'Không thể cập nhật đơn đặt bàn.'));
+    } finally {
+      setUpdatingId(null);
     }
   };
 
@@ -55,94 +66,138 @@ export const AdminBookingsView: React.FC<{ navigation: any }> = ({ navigation })
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
-      <View style={styles.header}>
-        <AnimatedScaleButton onPress={() => navigation.goBack()} style={styles.backBtn}>
-          <Ionicons name="arrow-back" size={22} color={colors.textPrimary} />
-        </AnimatedScaleButton>
-        <Text style={styles.headerTitle}>Quản Lý Đặt Bàn</Text>
-        <AnimatedScaleButton onPress={loadData} style={styles.backBtn}>
-          <Ionicons name="refresh" size={20} color={colors.textPrimary} />
-        </AnimatedScaleButton>
+      <View style={styles.headerOuter}>
+        <View style={[styles.header, responsive.pageContainerStyle]}>
+          <AnimatedScaleButton
+            onPress={() => navigation.goBack()}
+            style={styles.backBtn}
+            accessibilityLabel="Quay lại"
+          >
+            <Ionicons name="arrow-back" size={22} color={colors.textPrimary} />
+          </AnimatedScaleButton>
+          <Text style={styles.headerTitle} accessibilityRole="header">Quản Lý Đặt Bàn</Text>
+          <AnimatedScaleButton
+            onPress={() => loadData(true)}
+            style={styles.backBtn}
+            accessibilityLabel="Làm mới danh sách đặt bàn"
+          >
+            <Ionicons name="refresh" size={20} color={colors.textPrimary} />
+          </AnimatedScaleButton>
+        </View>
       </View>
 
-      <View style={styles.filterBar}>
-        {(['ALL', 'PENDING', 'CONFIRMED', 'CANCELLED'] as const).map((s) => (
-          <AnimatedScaleButton
-            key={s}
-            onPress={() => setFilter(s)}
-            style={[styles.filterChip, filter === s && styles.filterChipActive]}
-          >
-            <Text style={[styles.filterChipText, filter === s && styles.filterChipTextActive]}>
-              {s === 'ALL' ? 'Tất cả' : s === 'PENDING' ? 'Chờ duyệt' : s === 'CONFIRMED' ? 'Đã duyệt' : 'Đã hủy'}
-            </Text>
-          </AnimatedScaleButton>
-        ))}
+      <View style={styles.filterBarOuter}>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={[styles.filterBar, responsive.pageContainerStyle]}
+        >
+          {(['ALL', 'PENDING', 'CONFIRMED', 'COMPLETED', 'CANCELLED'] as const).map((s) => (
+            <AnimatedScaleButton
+              key={s}
+              onPress={() => setFilter(s)}
+              style={[styles.filterChip, filter === s && styles.filterChipActive]}
+              accessibilityLabel={`Lọc theo ${s === 'ALL' ? 'tất cả đơn' : STATUS_LABEL[s]}`}
+              accessibilityState={{ selected: filter === s }}
+            >
+              <Text style={[styles.filterChipText, filter === s && styles.filterChipTextActive]}>
+                {s === 'ALL' ? 'Tất cả' : STATUS_LABEL[s]}
+              </Text>
+            </AnimatedScaleButton>
+          ))}
+        </ScrollView>
       </View>
 
       {loading ? (
         <ActivityIndicator style={{ marginTop: 40 }} color={colors.primary} size="large" />
       ) : (
-        <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
-          {filtered.map((r, i) => (
-            <FadeInView key={r.id} delay={i * 30} style={styles.cardWrap}>
-              <BentoCard variant="elevated" padding="md">
-                <View style={styles.rowBetween}>
-                  <View>
-                    <Text style={styles.custName}>{r.customerName}</Text>
-                    <Text style={styles.phone}>SĐT: {r.phone}</Text>
+        <ScrollView
+          contentContainerStyle={[
+            styles.scroll,
+            { paddingHorizontal: responsive.horizontalPadding },
+            responsive.pageContainerStyle,
+          ]}
+          showsVerticalScrollIndicator={false}
+          refreshControl={
+            <RefreshControl refreshing={refreshing} onRefresh={() => loadData(true)} colors={[colors.primary]} />
+          }
+        >
+          {filtered.length === 0 ? (
+            <View style={styles.emptyBox}>
+              <Ionicons name="calendar-outline" size={44} color={colors.textMuted} />
+              <Text style={styles.emptyTitle}>Chưa có đơn đặt bàn nào</Text>
+              <Text style={styles.emptySub}>
+                {filter === 'ALL' ? 'Khi khách đặt bàn, đơn sẽ hiển thị tại đây.' : `Không có đơn ở trạng thái "${STATUS_LABEL[filter]}".`}
+              </Text>
+            </View>
+          ) : (
+            filtered.map((r) => (
+              <View key={r.id} style={styles.cardWrap}>
+                <BentoCard variant="elevated" padding="md">
+                  <View style={styles.rowBetween}>
+                    <View style={{ flex: 1, marginRight: spacing.sm }}>
+                      <Text style={styles.custName}>{r.customerName}</Text>
+                      <Text style={styles.phone}>SĐT: {r.phone}</Text>
+                    </View>
+                    <Badge
+                      label={STATUS_LABEL[r.status] || r.status}
+                      variant={r.status === 'CONFIRMED' || r.status === 'COMPLETED' ? 'success' : r.status === 'PENDING' ? 'warning' : 'danger'}
+                    />
                   </View>
-                  <Badge
-                    label={STATUS_LABEL[r.status] || r.status}
-                    variant={r.status === 'CONFIRMED' || r.status === 'COMPLETED' ? 'success' : r.status === 'PENDING' ? 'warning' : 'danger'}
-                  />
-                </View>
 
-                <View style={styles.divider} />
+                  <View style={styles.divider} />
 
-                <View style={styles.metaRow}>
-                  <Text style={styles.metaText}>
-                    Bàn <Text style={{ fontWeight: '700' }}>{r.tableNumber}</Text> • {r.guestCount} người
-                  </Text>
-                  <Text style={styles.metaText}>
-                    {r.reservationDate} lúc {r.reservationTime}
-                  </Text>
-                </View>
-
-                {r.specialRequests ? (
-                  <Text style={styles.note}>Ghi chú: {r.specialRequests}</Text>
-                ) : null}
-
-                <View style={styles.priceRow}>
-                  <Text style={styles.priceLabel}>Tiền cọc:</Text>
-                  <Text style={styles.priceVal}>
-                    {(r.depositAmount || 50000).toLocaleString('vi-VN')} đ
-                  </Text>
-                </View>
-
-                {r.status === 'PENDING' && (
-                  <View style={styles.btnRow}>
-                    <AnimatedScaleButton
-                      onPress={() => handleUpdateStatus(r.id, 'CONFIRMED')}
-                      style={styles.approveBtn}
-                    >
-                      <Text style={styles.approveText}>Phê Duyệt</Text>
-                    </AnimatedScaleButton>
-                    <AnimatedScaleButton
-                      onPress={() =>
-                        Alert.alert('Xác nhận', 'Từ chối đơn đặt bàn này?', [
-                          { text: 'Hủy', style: 'cancel' },
-                          { text: 'Từ chối', style: 'destructive', onPress: () => handleUpdateStatus(r.id, 'CANCELLED') },
-                        ])
-                      }
-                      style={styles.rejectBtn}
-                    >
-                      <Text style={styles.rejectText}>Từ Chối</Text>
-                    </AnimatedScaleButton>
+                  <View style={styles.metaRow}>
+                    <Text style={styles.metaText}>
+                      Bàn <Text style={{ fontWeight: '700' }}>{r.tableNumber}</Text> • {r.guestCount} người
+                    </Text>
+                    <Text style={styles.metaText}>
+                      {r.reservationDate} lúc {r.reservationTime}
+                    </Text>
                   </View>
-                )}
-              </BentoCard>
-            </FadeInView>
-          ))}
+
+                  {r.specialRequests ? (
+                    <Text style={styles.note}>Ghi chú: {r.specialRequests}</Text>
+                  ) : null}
+
+                  <View style={styles.priceRow}>
+                    <Text style={styles.priceLabel}>Tiền cọc:</Text>
+                    <Text style={styles.priceVal}>
+                      {(r.depositAmount || 50000).toLocaleString('vi-VN')} đ
+                    </Text>
+                  </View>
+
+                  {r.status === 'PENDING' && (
+                    <View style={styles.btnRow}>
+                      <AnimatedScaleButton
+                        disabled={updatingId === r.id}
+                        onPress={() => handleUpdateStatus(r.id, 'CONFIRMED')}
+                        style={[styles.approveBtn, updatingId === r.id && styles.btnDisabled]}
+                        accessibilityLabel={`Phê duyệt đơn của ${r.customerName}`}
+                      >
+                        <Text style={styles.approveText}>
+                          {updatingId === r.id ? 'Đang xử lý...' : 'Phê Duyệt'}
+                        </Text>
+                      </AnimatedScaleButton>
+                      <AnimatedScaleButton
+                        disabled={updatingId === r.id}
+                        onPress={() =>
+                          Alert.alert('Xác nhận từ chối', `Từ chối đơn đặt bàn của ${r.customerName}?`, [
+                            { text: 'Hủy', style: 'cancel' },
+                            { text: 'Từ chối đơn', style: 'destructive', onPress: () => handleUpdateStatus(r.id, 'CANCELLED') },
+                          ])
+                        }
+                        style={[styles.rejectBtn, updatingId === r.id && styles.btnDisabled]}
+                        accessibilityLabel={`Từ chối đơn của ${r.customerName}`}
+                      >
+                        <Text style={styles.rejectText}>Từ Chối</Text>
+                      </AnimatedScaleButton>
+                    </View>
+                  )}
+                </BentoCard>
+              </View>
+            ))
+          )}
         </ScrollView>
       )}
     </SafeAreaView>
@@ -151,6 +206,11 @@ export const AdminBookingsView: React.FC<{ navigation: any }> = ({ navigation })
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.background },
+  headerOuter: {
+    backgroundColor: colors.surface,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+  },
   header: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -158,21 +218,23 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.sm,
     paddingBottom: spacing.sm,
-    backgroundColor: colors.surface,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border,
   },
   backBtn: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   headerTitle: { ...typography.h2 },
+  filterBarOuter: {
+    backgroundColor: colors.surfaceSubtle,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+  },
   filterBar: {
     flexDirection: 'row',
-    padding: spacing.md,
-    gap: spacing.xs,
-    backgroundColor: colors.surfaceSubtle,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.sm,
+    gap: spacing.sm,
   },
   filterChip: {
-    flex: 1,
-    height: 36,
+    minHeight: 44,
+    paddingHorizontal: spacing.md,
     borderRadius: radius.md,
     backgroundColor: colors.surface,
     alignItems: 'center',
@@ -181,39 +243,45 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
   },
   filterChipActive: { backgroundColor: colors.espresso, borderColor: colors.espresso },
-  filterChipText: { ...typography.caption, color: colors.textSecondary, fontWeight: '600' },
+  filterChipText: { ...typography.bodySmall, color: colors.textSecondary, fontWeight: '600' },
   filterChipTextActive: { color: colors.textInverse, fontWeight: '700' },
-  scroll: { padding: spacing.lg, paddingBottom: 60 },
+  scroll: { paddingVertical: spacing.lg, paddingBottom: 60 },
+  emptyBox: { alignItems: 'center', paddingTop: 60, paddingHorizontal: spacing.lg, gap: spacing.xs },
+  emptyTitle: { ...typography.h3, color: colors.textPrimary, marginTop: spacing.sm },
+  emptySub: { ...typography.bodySmall, color: colors.textMuted, textAlign: 'center' },
   cardWrap: { marginBottom: spacing.md },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
   custName: { ...typography.bodyLarge, fontWeight: '700' },
-  phone: { ...typography.caption, color: colors.textMuted },
+  phone: { ...typography.caption, color: colors.textMuted, marginTop: 2 },
   divider: { height: 1, backgroundColor: colors.border, marginVertical: spacing.sm },
-  metaRow: { flexDirection: 'row', justifyContent: 'space-between', marginVertical: 2 },
+  metaRow: { flexDirection: 'row', justifyContent: 'space-between', flexWrap: 'wrap', gap: spacing.xs, marginVertical: 2 },
   metaText: { ...typography.bodySmall },
-  note: { ...typography.caption, color: colors.primaryDark, marginTop: 4, fontStyle: 'italic' },
-  priceRow: { flexDirection: 'row', justifyContent: 'space-between', marginTop: spacing.sm },
-  priceLabel: { ...typography.caption, color: colors.textMuted },
+  note: { ...typography.bodySmall, color: colors.primaryDark, marginTop: spacing.xs, fontStyle: 'italic' },
+  priceRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: spacing.sm },
+  priceLabel: { ...typography.bodySmall, color: colors.textMuted },
   priceVal: { ...typography.bodyLarge, fontWeight: '700', color: colors.primaryDark },
   btnRow: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.md },
   approveBtn: {
     flex: 1,
-    height: 38,
+    minHeight: 44,
     borderRadius: radius.sm,
     backgroundColor: colors.success,
     alignItems: 'center',
     justifyContent: 'center',
+    paddingHorizontal: spacing.md,
   },
-  approveText: { ...typography.caption, color: colors.textInverse, fontWeight: '700' },
+  approveText: { ...typography.bodySmall, color: colors.textInverse, fontWeight: '700' },
   rejectBtn: {
     flex: 1,
-    height: 38,
+    minHeight: 44,
     borderRadius: radius.sm,
     backgroundColor: colors.dangerSubtle,
     alignItems: 'center',
     justifyContent: 'center',
+    paddingHorizontal: spacing.md,
   },
-  rejectText: { ...typography.caption, color: colors.danger, fontWeight: '700' },
+  rejectText: { ...typography.bodySmall, color: colors.danger, fontWeight: '700' },
+  btnDisabled: { opacity: 0.6 },
 });
 
 export default AdminBookingsView;
