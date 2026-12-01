@@ -1,10 +1,12 @@
-import React, { useState } from 'react';
+import React, { useState, useCallback } from 'react';
 import {
   View,
   Text,
   ScrollView,
   StyleSheet,
   Alert,
+  ActivityIndicator,
+  RefreshControl,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -13,63 +15,61 @@ import { AnimatedScaleButton } from '../../components/AnimatedScaleButton';
 import { FadeInView } from '../../components/FadeInView';
 import { BentoCard } from '../../components/BentoCard';
 import { Badge } from '../../components/Badge';
+import { useFocusEffect } from '@react-navigation/native';
 import { User } from '../../types';
-
-const INITIAL_USERS: User[] = [
-  {
-    id: 1,
-    username: 'manager',
-    email: 'manager@pamcoffee.vn',
-    fullName: 'Quản Lý Pam Coffee',
-    phone: '0901234567',
-    role: 'ROLE_MANAGER',
-    isActive: true,
-  },
-  {
-    id: 2,
-    username: 'customer',
-    email: 'customer@pamcoffee.vn',
-    fullName: 'Nguyễn Văn Khách',
-    phone: '0987654321',
-    role: 'ROLE_CUSTOMER',
-    isActive: true,
-  },
-  {
-    id: 3,
-    username: 'hoangnam',
-    email: 'nam@gmail.com',
-    fullName: 'Trần Hoàng Nam',
-    phone: '0912345678',
-    role: 'ROLE_CUSTOMER',
-    isActive: true,
-  },
-  {
-    id: 4,
-    username: 'thuhuong',
-    email: 'huong@gmail.com',
-    fullName: 'Lê Thu Hương',
-    phone: '0933221100',
-    role: 'ROLE_CUSTOMER',
-    isActive: false,
-  },
-];
+import { UserModel } from '../../models/UserModel';
+import { getApiErrorMessage, isOfflineError } from '../../config/axiosClient';
 
 export const AdminUsersView: React.FC<{ navigation: any }> = ({ navigation }) => {
-  const [users, setUsers] = useState<User[]>(INITIAL_USERS);
+  const [users, setUsers] = useState<User[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [updatingId, setUpdatingId] = useState<number | null>(null);
 
-  const toggleUserStatus = (userId: number) => {
-    setUsers(
-      users.map((u) => {
-        if (u.id === userId) {
-          const nextState = !u.isActive;
-          Alert.alert(
-            'Cập nhật tài khoản',
-            `Tài khoản @${u.username} đã được ${nextState ? 'KÍCH HOẠT' : 'KHÓA TẠM THỜI'}`
-          );
-          return { ...u, isActive: nextState };
-        }
-        return u;
-      })
+  const loadUsers = async (refresh = false) => {
+    refresh ? setRefreshing(true) : setLoading(true);
+    try {
+      const data = await UserModel.getAllUsers();
+      setUsers(data);
+      setError(null);
+    } catch (err) {
+      setError(
+        isOfflineError(err)
+          ? 'Không kết nối được máy chủ. Kéo xuống để thử lại.'
+          : getApiErrorMessage(err, 'Không tải được danh sách tài khoản.')
+      );
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  };
+
+  useFocusEffect(useCallback(() => { loadUsers(); }, []));
+
+  const toggleUserStatus = (u: User) => {
+    const willLock = u.isActive;
+    Alert.alert(
+      willLock ? 'Khóa tài khoản' : 'Mở khóa tài khoản',
+      `${willLock ? 'Khóa' : 'Mở khóa'} tài khoản @${u.username}?`,
+      [
+        { text: 'Hủy', style: 'cancel' },
+        {
+          text: willLock ? 'Khóa' : 'Mở khóa',
+          style: willLock ? 'destructive' : 'default',
+          onPress: async () => {
+            setUpdatingId(u.id);
+            try {
+              await UserModel.setLocked(u.id, willLock);
+              setUsers(prev => prev.map(x => (x.id === u.id ? { ...x, isActive: !willLock } : x)));
+            } catch (err) {
+              Alert.alert('Lỗi', getApiErrorMessage(err, 'Không thể cập nhật tài khoản.'));
+            } finally {
+              setUpdatingId(null);
+            }
+          },
+        },
+      ]
     );
   };
 
@@ -83,18 +83,34 @@ export const AdminUsersView: React.FC<{ navigation: any }> = ({ navigation }) =>
         <View style={{ width: 44 }} />
       </View>
 
-      <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
-        {users.map((u, i) => (
+      <ScrollView
+        contentContainerStyle={styles.scroll}
+        showsVerticalScrollIndicator={false}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => loadUsers(true)} colors={[colors.primary]} />}
+      >
+        {loading ? (
+          <ActivityIndicator style={{ marginTop: 40 }} color={colors.primary} size="large" />
+        ) : error ? (
+          <View style={styles.emptyBox}>
+            <Ionicons name="cloud-offline-outline" size={44} color={colors.textMuted} />
+            <Text style={styles.emptyText}>{error}</Text>
+          </View>
+        ) : users.length === 0 ? (
+          <View style={styles.emptyBox}>
+            <Ionicons name="people-outline" size={44} color={colors.textMuted} />
+            <Text style={styles.emptyText}>Chưa có tài khoản nào</Text>
+          </View>
+        ) : users.map((u, i) => (
           <FadeInView key={u.id} delay={i * 30} style={styles.cardWrap}>
             <BentoCard variant="elevated" padding="md">
               <View style={styles.rowBetween}>
                 <View style={styles.userRow}>
                   <View style={styles.avatar}>
-                    <Text style={styles.avatarText}>{u.fullName.charAt(0)}</Text>
+                    <Text style={styles.avatarText}>{(u.fullName || u.username || '?').charAt(0).toUpperCase()}</Text>
                   </View>
-                  <View>
+                  <View style={{ flex: 1 }}>
                     <Text style={styles.name}>{u.fullName}</Text>
-                    <Text style={styles.username}>@{u.username} • {u.phone}</Text>
+                    <Text style={styles.username}>@{u.username}{u.phone ? ` • ${u.phone}` : ''}</Text>
                   </View>
                 </View>
 
@@ -110,9 +126,11 @@ export const AdminUsersView: React.FC<{ navigation: any }> = ({ navigation }) =>
                   variant={u.isActive ? 'success' : 'danger'}
                 />
 
-                {u.role !== 'ROLE_MANAGER' && u.role !== 'ROLE_ADMIN' && (
+                {u.role !== 'ROLE_MANAGER' && u.role !== 'ROLE_ADMIN' && (updatingId === u.id ? (
+                  <ActivityIndicator color={colors.primary} />
+                ) : (
                   <AnimatedScaleButton
-                    onPress={() => toggleUserStatus(u.id)}
+                    onPress={() => toggleUserStatus(u)}
                     style={[
                       styles.actionBtn,
                       { backgroundColor: u.isActive ? colors.dangerSubtle : colors.successSubtle },
@@ -127,7 +145,7 @@ export const AdminUsersView: React.FC<{ navigation: any }> = ({ navigation }) =>
                       {u.isActive ? 'Khóa Tài Khoản' : 'Mở Khóa'}
                     </Text>
                   </AnimatedScaleButton>
-                )}
+                ))}
               </View>
             </BentoCard>
           </FadeInView>
@@ -155,7 +173,9 @@ const styles = StyleSheet.create({
   scroll: { padding: spacing.lg, paddingBottom: 60 },
   cardWrap: { marginBottom: spacing.md },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  userRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  userRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, flex: 1, marginRight: spacing.sm },
+  emptyBox: { alignItems: 'center', paddingTop: 60, gap: spacing.md },
+  emptyText: { ...typography.body, color: colors.textMuted, textAlign: 'center' },
   avatar: {
     width: 44,
     height: 44,

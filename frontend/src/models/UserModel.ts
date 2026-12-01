@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { axiosClient } from '../config/axiosClient';
+import { axiosClient, isOfflineError } from '../config/axiosClient';
 import { User } from '../types';
 
 const USER_STORAGE_KEY = 'current_user';
@@ -64,8 +64,10 @@ export class UserModel {
       }
       await AsyncStorage.setItem(USER_STORAGE_KEY, JSON.stringify(user));
       return user;
-    } catch {
-      // Fallback for offline demo
+    } catch (err) {
+      // Server trả lời (sai mật khẩu, tài khoản bị khóa...) -> KHÔNG được cho đăng nhập
+      if (!isOfflineError(err)) throw err;
+      // Chỉ khi không kết nối được server mới dùng tài khoản demo offline
       const user = DEMO_USERS[username.toLowerCase()] || {
         id: 99,
         username,
@@ -99,6 +101,25 @@ export class UserModel {
       await AsyncStorage.setItem(USER_STORAGE_KEY, JSON.stringify(newUser));
       return newUser;
     }
+  }
+
+  /** Danh sách tài khoản (chỉ Quản lý). */
+  static async getAllUsers(): Promise<User[]> {
+    const res = await axiosClient.get('/users');
+    return (res.data || []).map((u: any) => ({
+      id: u.id,
+      username: u.username,
+      email: u.email,
+      fullName: u.fullName || u.username,
+      phone: u.phone || '',
+      role: u.role,
+      isActive: !u.locked,
+    }));
+  }
+
+  /** Khóa / mở khóa tài khoản (chỉ Quản lý). */
+  static async setLocked(userId: number, locked: boolean): Promise<void> {
+    await axiosClient.put(`/users/${userId}/lock`, null, { params: { lock: locked } });
   }
 
   static async getCurrentUser(): Promise<User | null> {

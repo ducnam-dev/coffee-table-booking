@@ -1,5 +1,19 @@
-import { axiosClient } from '../config/axiosClient';
-import { Reservation, ReservationStatus } from '../types';
+import { axiosClient, isOfflineError } from '../config/axiosClient';
+import { Reservation, ReservationStatus, TableStatus } from '../types';
+import { TableModel } from './TableModel';
+
+/**
+ * Trạng thái bàn tương ứng với trạng thái đơn đặt bàn:
+ *  - PENDING / CONFIRMED -> RESERVED (Đã đặt)
+ *  - COMPLETED (khách đã đến) -> OCCUPIED (Đang dùng)
+ *  - CANCELLED -> AVAILABLE (Trống)
+ */
+export const TABLE_STATUS_BY_RESERVATION: Record<ReservationStatus, TableStatus> = {
+  PENDING: 'RESERVED',
+  CONFIRMED: 'RESERVED',
+  COMPLETED: 'OCCUPIED',
+  CANCELLED: 'AVAILABLE',
+};
 
 let MOCK_RESERVATIONS: Reservation[] = [
   {
@@ -101,9 +115,16 @@ export class ReservationModel {
     try {
       const res = await axiosClient.put(`/reservations/${reservationId}/status`, { status });
       return res.data;
-    } catch {
+    } catch (err) {
+      if (!isOfflineError(err)) throw err;
+      // Chế độ offline: cập nhật dữ liệu mẫu và đồng bộ luôn trạng thái bàn
       const found = MOCK_RESERVATIONS.find((r) => r.id === reservationId);
-      if (found) found.status = status;
+      if (found) {
+        found.status = status;
+        if (found.tableId) {
+          await TableModel.updateTableStatus(found.tableId, TABLE_STATUS_BY_RESERVATION[status]);
+        }
+      }
       return found || ({ id: reservationId, status } as Reservation);
     }
   }

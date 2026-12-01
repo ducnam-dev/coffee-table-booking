@@ -1,4 +1,4 @@
-import { axiosClient } from '../config/axiosClient';
+import { axiosClient, isOfflineError } from '../config/axiosClient';
 import { Promotion } from '../types';
 
 let MOCK_PROMOTIONS: Promotion[] = [
@@ -66,7 +66,8 @@ export class PromotionModel {
     try {
       const res = await axiosClient.post('/promotions', data);
       return res.data;
-    } catch {
+    } catch (err) {
+      if (!isOfflineError(err)) throw err;
       const newPromo: Promotion = {
         id: Date.now(),
         code: (data.code || 'PROMO').toUpperCase(),
@@ -87,7 +88,8 @@ export class PromotionModel {
     try {
       const res = await axiosClient.put(`/promotions/${promoId}/toggle`);
       return res.data;
-    } catch {
+    } catch (err) {
+      if (!isOfflineError(err)) throw err;
       const p = MOCK_PROMOTIONS.find((item) => item.id === promoId);
       if (p) p.isActive = !p.isActive;
       return p || null;
@@ -97,7 +99,8 @@ export class PromotionModel {
   static async deletePromotion(promoId: number): Promise<void> {
     try {
       await axiosClient.delete(`/promotions/${promoId}`);
-    } catch {
+    } catch (err) {
+      if (!isOfflineError(err)) throw err;
       MOCK_PROMOTIONS = MOCK_PROMOTIONS.filter((item) => item.id !== promoId);
     }
   }

@@ -19,14 +19,9 @@ def signin(login_data: LoginRequest):
             matched = u
             break
             
-    if not matched:
-        # Check quick fallback credentials (manager/customer)
-        if "manager" in email_or_user or "admin" in email_or_user:
-            matched = {"id": 1, "username": "manager", "email": "manager@pamcoffeetea.com", "fullName": "Quản Lý Pam Coffee", "role": "ROLE_MANAGER", "password": login_data.password}
-        elif "customer" in email_or_user or "khachhang" in email_or_user:
-            matched = {"id": 2, "username": "customer", "email": "customer@gmail.com", "fullName": "Nguyễn Khách Hàng", "role": "ROLE_CUSTOMER", "password": login_data.password}
-        else:
-            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Sai tài khoản hoặc mật khẩu")
+    # Bắt buộc đúng tài khoản VÀ mật khẩu
+    if not matched or matched.get("password") != login_data.password:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Sai tài khoản hoặc mật khẩu")
 
     if matched.get("locked"):
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Tài khoản đã bị khóa")

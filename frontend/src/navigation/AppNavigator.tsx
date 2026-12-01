@@ -1,12 +1,13 @@
 import React from 'react';
 import { StyleSheet, View, Platform } from 'react-native';
-import { NavigationContainer } from '@react-navigation/native';
+import { NavigationContainer, createNavigationContainerRef } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { colors, radius, typography, shadows, spacing } from '../theme/designTokens';
 import { useAppSelector } from '../store';
+import { AdminBookingNotifier } from '../components/AdminBookingNotifier';
 
 // Auth Views
 import { LoginView } from '../views/auth/LoginView';
@@ -35,6 +36,7 @@ import { AdminUserTrackingView } from '../views/admin/AdminUserTrackingView';
 import { AdminPromotionsView } from '../views/admin/AdminPromotionsView';
 
 const Stack = createNativeStackNavigator();
+export const navigationRef = createNavigationContainerRef<any>();
 const Tab = createBottomTabNavigator();
 
 function CustomerTabs() {
@@ -122,55 +124,59 @@ export function AppNavigator() {
   const isManager = user?.role === 'ROLE_MANAGER' || user?.role === 'ROLE_ADMIN';
 
   return (
-    <NavigationContainer>
-      <Stack.Navigator id="root-stack" screenOptions={{ headerShown: false }}>
-        {!isAuthenticated ? (
-          // Auth Flow - hiển thị khi chưa đăng nhập
-          <>
-            <Stack.Screen name="Login" component={LoginView} />
-            <Stack.Screen name="Register" component={RegisterView} />
-          </>
-        ) : isManager ? (
-          // Admin Flow - hiển thị khi là Manager/Admin
-          <>
-            <Stack.Screen name="AdminDashboard" component={AdminDashboardView} />
-            <Stack.Screen name="AdminBookings" component={AdminBookingsView} />
-            <Stack.Screen name="AdminTables" component={AdminTablesView} />
-            <Stack.Screen name="AdminMenu" component={AdminMenuView} />
-            <Stack.Screen name="AdminUsers" component={AdminUsersView} />
-            <Stack.Screen name="AdminUserTracking" component={AdminUserTrackingView} />
-            <Stack.Screen name="AdminPromotions" component={AdminPromotionsView} />
-            {/* Cho phép Manager chuyển sang xem Giao diện Khách */}
-            <Stack.Screen name="CustomerTabs" component={CustomerTabs} />
-            <Stack.Screen name="DrinkDetail" component={DrinkDetailView} />
-            <Stack.Screen name="Tables" component={TablesView} />
-            <Stack.Screen name="BookingDetail" component={BookingDetailView} />
-            <Stack.Screen name="MyBookings" component={MyBookingsView} />
-            <Stack.Screen name="Notifications" component={NotificationsView} />
-            <Stack.Screen name="Favorites" component={FavoritesView} />
-          </>
-        ) : (
-          // Customer Flow - hiển thị khi là Customer
-          <>
-            <Stack.Screen name="CustomerTabs" component={CustomerTabs} />
-            <Stack.Screen name="DrinkDetail" component={DrinkDetailView} />
-            <Stack.Screen name="Tables" component={TablesView} />
-            <Stack.Screen name="BookingDetail" component={BookingDetailView} />
-            <Stack.Screen name="MyBookings" component={MyBookingsView} />
-            <Stack.Screen name="Notifications" component={NotificationsView} />
-            <Stack.Screen name="Favorites" component={FavoritesView} />
-            {/* Cho phép Customer chuyển sang Admin nếu được cấp quyền */}
-            <Stack.Screen name="AdminDashboard" component={AdminDashboardView} />
-            <Stack.Screen name="AdminBookings" component={AdminBookingsView} />
-            <Stack.Screen name="AdminTables" component={AdminTablesView} />
-            <Stack.Screen name="AdminMenu" component={AdminMenuView} />
-            <Stack.Screen name="AdminUsers" component={AdminUsersView} />
-            <Stack.Screen name="AdminUserTracking" component={AdminUserTrackingView} />
-            <Stack.Screen name="AdminPromotions" component={AdminPromotionsView} />
-          </>
-        )}
-      </Stack.Navigator>
-    </NavigationContainer>
+    <View style={{ flex: 1 }}>
+      <NavigationContainer ref={navigationRef}>
+        <Stack.Navigator id="root-stack" screenOptions={{ headerShown: false }}>
+          {!isAuthenticated ? (
+            // Auth Flow - hiển thị khi chưa đăng nhập
+            <>
+              <Stack.Screen name="Login" component={LoginView} />
+              <Stack.Screen name="Register" component={RegisterView} />
+            </>
+          ) : isManager ? (
+            // Admin Flow - hiển thị khi là Manager/Admin
+            <>
+              <Stack.Screen name="AdminDashboard" component={AdminDashboardView} />
+              <Stack.Screen name="AdminBookings" component={AdminBookingsView} />
+              <Stack.Screen name="AdminTables" component={AdminTablesView} />
+              <Stack.Screen name="AdminMenu" component={AdminMenuView} />
+              <Stack.Screen name="AdminUsers" component={AdminUsersView} />
+              <Stack.Screen name="AdminUserTracking" component={AdminUserTrackingView} />
+              <Stack.Screen name="AdminPromotions" component={AdminPromotionsView} />
+              {/* Cho phép Manager chuyển sang xem Giao diện Khách */}
+              <Stack.Screen name="CustomerTabs" component={CustomerTabs} />
+              <Stack.Screen name="DrinkDetail" component={DrinkDetailView} />
+              <Stack.Screen name="Tables" component={TablesView} />
+              <Stack.Screen name="BookingDetail" component={BookingDetailView} />
+              <Stack.Screen name="MyBookings" component={MyBookingsView} />
+              <Stack.Screen name="Notifications" component={NotificationsView} />
+              <Stack.Screen name="Favorites" component={FavoritesView} />
+            </>
+          ) : (
+            // Customer Flow - hiển thị khi là Customer
+            <>
+              <Stack.Screen name="CustomerTabs" component={CustomerTabs} />
+              <Stack.Screen name="DrinkDetail" component={DrinkDetailView} />
+              <Stack.Screen name="Tables" component={TablesView} />
+              <Stack.Screen name="BookingDetail" component={BookingDetailView} />
+              <Stack.Screen name="MyBookings" component={MyBookingsView} />
+              <Stack.Screen name="Notifications" component={NotificationsView} />
+              <Stack.Screen name="Favorites" component={FavoritesView} />
+              {/* Cho phép Customer chuyển sang Admin nếu được cấp quyền */}
+              <Stack.Screen name="AdminDashboard" component={AdminDashboardView} />
+              <Stack.Screen name="AdminBookings" component={AdminBookingsView} />
+              <Stack.Screen name="AdminTables" component={AdminTablesView} />
+              <Stack.Screen name="AdminMenu" component={AdminMenuView} />
+              <Stack.Screen name="AdminUsers" component={AdminUsersView} />
+              <Stack.Screen name="AdminUserTracking" component={AdminUserTrackingView} />
+              <Stack.Screen name="AdminPromotions" component={AdminPromotionsView} />
+            </>
+          )}
+        </Stack.Navigator>
+      </NavigationContainer>
+      {/* Thông báo đơn đặt bàn mới cho Quản lý (hiện trên mọi màn hình) */}
+      {isAuthenticated && isManager && <AdminBookingNotifier navigationRef={navigationRef} />}
+    </View>
   );
 }
 

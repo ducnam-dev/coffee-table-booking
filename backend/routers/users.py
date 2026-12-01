@@ -35,7 +35,7 @@ def get_all_users(
     return result
 
 @router.post("", response_model=User)
-def create_user(user_data: UserCreate):
+def create_user(user_data: UserCreate, current_user: dict = Depends(require_role("ROLE_MANAGER"))):
     users = db.data.get("users", [])
 
     for u in users:
@@ -61,6 +61,8 @@ def create_user(user_data: UserCreate):
 
 @router.put("/{user_id}/lock", response_model=User)
 def lock_unlock_user(user_id: int, lock: bool = Query(...), current_user: dict = Depends(require_role("ROLE_MANAGER"))):
+    if user_id == current_user.get("id") and lock:
+        raise HTTPException(status_code=400, detail="Không thể tự khóa tài khoản của chính mình")
     users = db.data.get("users", [])
     for u in users:
         if u["id"] == user_id:

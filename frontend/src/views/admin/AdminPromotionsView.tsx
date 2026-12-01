@@ -18,6 +18,7 @@ import { FadeInView } from '../../components/FadeInView';
 import { BentoCard } from '../../components/BentoCard';
 import { Badge } from '../../components/Badge';
 import { PromotionModel } from '../../models/PromotionModel';
+import { getApiErrorMessage } from '../../config/axiosClient';
 import { Promotion } from '../../types';
 
 export const AdminPromotionsView: React.FC<{ navigation: any }> = ({ navigation }) => {
@@ -47,8 +48,12 @@ export const AdminPromotionsView: React.FC<{ navigation: any }> = ({ navigation 
   }, []);
 
   const handleToggle = async (promo: Promotion) => {
-    await PromotionModel.togglePromotion(promo.id);
-    await loadData();
+    try {
+      await PromotionModel.togglePromotion(promo.id);
+      await loadData();
+    } catch (err) {
+      Alert.alert('Lỗi', getApiErrorMessage(err, 'Không thể cập nhật khuyến mãi.'));
+    }
   };
 
   const handleDelete = (promo: Promotion) => {
@@ -58,8 +63,12 @@ export const AdminPromotionsView: React.FC<{ navigation: any }> = ({ navigation 
         text: 'Xóa',
         style: 'destructive',
         onPress: async () => {
-          await PromotionModel.deletePromotion(promo.id);
-          await loadData();
+          try {
+            await PromotionModel.deletePromotion(promo.id);
+            await loadData();
+          } catch (err) {
+            Alert.alert('Lỗi', getApiErrorMessage(err, 'Không thể xóa khuyến mãi.'));
+          }
         },
       },
     ]);
@@ -92,8 +101,8 @@ export const AdminPromotionsView: React.FC<{ navigation: any }> = ({ navigation 
       setDescription('');
       await loadData();
       Alert.alert('Thành công', 'Đã tạo mã khuyến mãi mới!');
-    } catch {
-      Alert.alert('Lỗi', 'Không thể tạo mã khuyến mãi lúc này.');
+    } catch (err) {
+      Alert.alert('Lỗi', getApiErrorMessage(err, 'Không thể tạo mã khuyến mãi lúc này.'));
     } finally {
       setSaving(false);
     }

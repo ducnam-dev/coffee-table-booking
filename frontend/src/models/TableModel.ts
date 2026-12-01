@@ -1,10 +1,10 @@
-import { axiosClient } from '../config/axiosClient';
+import { axiosClient, isOfflineError } from '../config/axiosClient';
 import { CoffeeTable, TableStatus } from '../types';
 
 const MOCK_TABLES: CoffeeTable[] = [
-  { id: 1, tableNumber: 'B01', capacity: 2, area: 'INDOOR', status: 'AVAILABLE', description: 'Gần quầy pha chế, có ổ cắm điện', hasPowerOutlet: true },
+  { id: 1, tableNumber: 'B01', capacity: 2, area: 'INDOOR', status: 'RESERVED', description: 'Gần quầy pha chế, có ổ cắm điện', hasPowerOutlet: true },
   { id: 2, tableNumber: 'B02', capacity: 4, area: 'INDOOR', status: 'OCCUPIED', description: 'Bàn gỗ sồi, không gian ấm cúng', hasPowerOutlet: true },
-  { id: 3, tableNumber: 'B03', capacity: 6, area: 'INDOOR', status: 'AVAILABLE', description: 'Bàn nhóm họp, ánh sáng vàng', hasPowerOutlet: true },
+  { id: 3, tableNumber: 'B03', capacity: 6, area: 'INDOOR', status: 'RESERVED', description: 'Bàn nhóm họp, ánh sáng vàng', hasPowerOutlet: true },
   { id: 4, tableNumber: 'B04', capacity: 2, area: 'BALCONY', status: 'AVAILABLE', description: 'Ban công thoáng mát, view phố', isWindowView: true },
   { id: 5, tableNumber: 'B05', capacity: 4, area: 'BALCONY', status: 'RESERVED', description: 'View ngắm hoàng hôn cực đẹp', isWindowView: true },
   { id: 6, tableNumber: 'B06', capacity: 8, area: 'VIP', status: 'AVAILABLE', description: 'Phòng riêng máy lạnh cao cấp, màn hình chiếu', hasPowerOutlet: true },
@@ -38,7 +38,8 @@ export class TableModel {
     try {
       const res = await axiosClient.put(`/tables/${tableId}/status`, { status });
       return res.data;
-    } catch {
+    } catch (err) {
+      if (!isOfflineError(err)) throw err;
       const t = MOCK_TABLES.find((item) => item.id === tableId);
       if (t) t.status = status;
       return t || { id: tableId, tableNumber: `B0${tableId}`, capacity: 4, area: 'INDOOR', status };
@@ -64,7 +65,8 @@ export class TableModel {
         status: res.data.status,
         description: res.data.type,
       };
-    } catch {
+    } catch (err) {
+      if (!isOfflineError(err)) throw err;
       const newT: CoffeeTable = {
         id: Date.now(),
         tableNumber: table.tableNumber || 'B99',
