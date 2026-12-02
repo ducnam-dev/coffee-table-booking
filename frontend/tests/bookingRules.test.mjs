@@ -34,6 +34,7 @@ const {
   getTodayVnYmd,
   shiftYmd,
 } = await import('../src/utils/dateTime.ts');
+const { generateQrMatrix } = await import('../src/utils/qrCode.ts');
 
 test('validateBookingDateTime rejects past dates, invalid dates, and today past times', () => {
   const now = new Date(2026, 11, 2, 14, 0, 0); // 2026-12-02 14:00 local
@@ -131,4 +132,26 @@ test('UTC+7 date helpers handle midnight rollover, date shifting, header formatt
   assert.equal(formatDateDDMMYYYY('2026-12-02'), '02/12/2026');
   assert.equal(formatCreatedAtDisplay('2026-12-01T17:05:00Z'), 'Lúc 00:05 • 02/12/2026');
   assert.equal(formatCreatedAtDisplay('2026-12-02 09:30'), 'Lúc 09:30 • 02/12/2026');
+});
+
+test('generateQrMatrix produces valid scannable QR dimensions and finder patterns per order code', () => {
+  const mShort = generateQrMatrix('PAM-RES-01308');
+  const mOther = generateQrMatrix('PAM-RES-01309');
+  const mLong = generateQrMatrix('PAM-RES-1796158474761');
+
+  assert.equal(mShort.length, 21);
+  assert.equal(mShort[0].length, 21);
+  assert.equal(mLong.length, 25);
+  assert.notEqual(JSON.stringify(mShort), JSON.stringify(mOther));
+
+  // Verify 7x7 finder corners + center 3x3 dark square
+  for (const [r0, c0] of [
+    [0, 0],
+    [0, 14],
+    [14, 0],
+  ]) {
+    assert.equal(mShort[r0][c0], true);
+    assert.equal(mShort[r0 + 3][c0 + 3], true);
+    assert.equal(mShort[r0 + 1][c0 + 1], false);
+  }
 });

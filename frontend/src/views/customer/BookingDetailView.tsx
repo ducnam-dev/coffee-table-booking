@@ -13,6 +13,7 @@ import { useResponsive } from '../../theme/responsive';
 import { AnimatedScaleButton } from '../../components/AnimatedScaleButton';
 import { FadeInView } from '../../components/FadeInView';
 import { Badge, BadgeVariant } from '../../components/Badge';
+import { QrCodeMatrix } from '../../components/QrCodeMatrix';
 import { HOLD_POLICY_NOTE } from '../../utils/bookingRules';
 import { formatDateDDMMYYYY } from '../../utils/dateTime';
 import { Reservation, ReservationStatus } from '../../types';
@@ -92,11 +93,16 @@ export const BookingDetailView: React.FC<BookingDetailViewProps> = ({ route, nav
 
           {/* Ticket Body */}
           <View style={styles.ticketBody}>
-            <View style={styles.qrBox} accessibilityLabel={`Mã check-in ${booking.qrCode || `PAM-RES-${booking.id}`}`}>
-              <Ionicons name="qr-code" size={140} color={colors.espresso} />
-              <Text style={styles.qrCodeText}>{booking.qrCode || `PAM-RES-${booking.id}`}</Text>
-              <Text style={styles.qrHint}>Đưa mã này cho thu ngân khi đến quán để check-in</Text>
-            </View>
+            {(() => {
+              const checkInCode = booking.qrCode || `PAM-RES-${booking.id}`;
+              return (
+                <View style={styles.qrBox} accessibilityLabel={`Mã check-in ${checkInCode}`}>
+                  <QrCodeMatrix value={checkInCode} size={184} color={colors.espressoDark} />
+                  <Text style={styles.qrCodeText}>{checkInCode}</Text>
+                  <Text style={styles.qrHint}>Đưa mã này cho thu ngân khi đến quán để check-in</Text>
+                </View>
+              );
+            })()}
 
             <View style={styles.infoGrid}>
               <View style={styles.infoCol}>
