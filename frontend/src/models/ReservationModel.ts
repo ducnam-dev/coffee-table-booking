@@ -88,7 +88,10 @@ export class ReservationModel {
             status: r.status || 'PENDING',
             specialRequests: r.note || r.specialRequests || '',
             cancelReason: r.cancelReason || null,
-            qrCode: `PAM-RES-${r.id}`,
+            qrCode:
+              typeof r.qrCode === 'string' && r.qrCode.trim()
+                ? r.qrCode.trim()
+                : `PAM-RES-${r.id}`,
             createdAt: typeof r.createdAt === 'string' && r.createdAt.trim() ? r.createdAt.trim() : undefined,
             updatedAt: typeof r.updatedAt === 'string' && r.updatedAt.trim() ? r.updatedAt.trim() : undefined,
           };

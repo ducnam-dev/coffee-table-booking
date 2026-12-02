@@ -20,6 +20,7 @@ import { useResponsive } from '../../theme/responsive';
 import { AnimatedScaleButton } from '../../components/AnimatedScaleButton';
 import { BentoCard } from '../../components/BentoCard';
 import { Badge } from '../../components/Badge';
+import { QrCodeMatrix } from '../../components/QrCodeMatrix';
 import { AIModel } from '../../models/AIModel';
 import { TableModel } from '../../models/TableModel';
 import { UserModel } from '../../models/UserModel';
@@ -1721,6 +1722,13 @@ export const AICoffeeAssistantView: React.FC<{ navigation: any }> = ({ navigatio
                     <Ionicons name="checkmark-circle" size={44} color={colors.success} />
                     <Text style={styles.resultTitle}>Đặt bàn thành công</Text>
                     <Text style={styles.resultOrderCode}>Mã đơn: #{createdOrder.id}</Text>
+                    <View style={{ marginVertical: spacing.xs }}>
+                      <QrCodeMatrix
+                        value={createdOrder.qrCode || `PAM-RES-${createdOrder.id}`}
+                        size={156}
+                        color={colors.espressoDark}
+                      />
+                    </View>
                     {createdOrder.qrCode ? (
                       <Text style={styles.resultQrCode}>Mã check-in: {createdOrder.qrCode}</Text>
                     ) : null}
