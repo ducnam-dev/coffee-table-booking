@@ -2,6 +2,14 @@ import { Platform, NativeModules, TurboModuleRegistry } from 'react-native';
 
 const FALLBACK_LAN_HOST = '192.168.1.89';
 
+const ENV_PUBLIC_API_URL = process.env.EXPO_PUBLIC_API_URL;
+
+const resolveConfiguredApiOrigin = (rawUrl?: string): string | null => {
+  const cleaned = (rawUrl || '').trim().replace(/\/+$/, '');
+  if (!cleaned || !/^https?:\/\//i.test(cleaned)) return null;
+  return cleaned.replace(/\/api$/i, '');
+};
+
 const extractHost = (raw?: string | null): string | null => {
   if (!raw || typeof raw !== 'string') return null;
   const cleaned = raw.trim();
@@ -51,9 +59,13 @@ const getDevHost = (): string => {
 
 export const API_CONFIG = {
   get BASE_URL(): string {
+    const publicOrigin = resolveConfiguredApiOrigin(ENV_PUBLIC_API_URL);
+    if (publicOrigin) return `${publicOrigin}/api`;
     return `http://${getDevHost()}:8080/api`;
   },
   get FASTAPI_DOCS(): string {
+    const publicOrigin = resolveConfiguredApiOrigin(ENV_PUBLIC_API_URL);
+    if (publicOrigin) return `${publicOrigin}/docs`;
     return `http://${getDevHost()}:8080/docs`;
   },
   TIMEOUT: 8000,

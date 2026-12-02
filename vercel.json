@@ -1,0 +1,13 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "installCommand": "npm --prefix frontend install --no-audit --no-fund",
+  "buildCommand": "npm --prefix frontend run build:web",
+  "outputDirectory": "frontend/dist",
+  "rewrites": [
+    {
+      "source": "/((?!_expo/|assets/|api/).*)",
+      "destination": "/index.html"
+    }
+  ]
+}
+
