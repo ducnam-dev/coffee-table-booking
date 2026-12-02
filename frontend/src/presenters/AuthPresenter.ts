@@ -72,14 +72,6 @@ export class AuthPresenter {
       );
     }
   }
-
-  async quickDemoLogin(role: 'manager' | 'customer' | 'admin'): Promise<void> {
-    if (role === 'manager' || role === 'admin') {
-      await this.handleLogin('manager', 'manager');
-    } else {
-      await this.handleLogin('customer', 'customer');
-    }
-  }
 }
 
 export default AuthPresenter;

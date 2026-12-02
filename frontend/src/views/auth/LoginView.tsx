@@ -172,40 +172,6 @@ export const LoginView: React.FC<LoginViewProps> = ({ navigation }) => {
                 <Text style={styles.submitBtnText}>Đăng Nhập</Text>
               )}
             </AnimatedScaleButton>
-
-            <View style={styles.dividerRow}>
-              <View style={styles.dividerLine} />
-              <Text style={styles.dividerText}>Tài khoản dùng thử</Text>
-              <View style={styles.dividerLine} />
-            </View>
-
-            <View style={styles.quickLoginRow}>
-              <AnimatedScaleButton
-                onPress={() => {
-                  setErrorMessage('');
-                  presenter.quickDemoLogin('customer');
-                }}
-                accessibilityLabel="Đăng nhập nhanh vai trò Khách hàng"
-                style={[styles.quickBtn, styles.quickCustomerBtn]}
-                disabled={loading}
-              >
-                <Ionicons name="person-outline" size={16} color={colors.primaryDark} />
-                <Text style={styles.quickBtnCustomerText}>Khách Demo</Text>
-              </AnimatedScaleButton>
-
-              <AnimatedScaleButton
-                onPress={() => {
-                  setErrorMessage('');
-                  presenter.quickDemoLogin('manager');
-                }}
-                accessibilityLabel="Đăng nhập nhanh vai trò Quản lý"
-                style={[styles.quickBtn, styles.quickAdminBtn]}
-                disabled={loading}
-              >
-                <Ionicons name="shield-checkmark-outline" size={16} color={colors.textInverse} />
-                <Text style={styles.quickBtnAdminText}>Quản Lý Demo</Text>
-              </AnimatedScaleButton>
-            </View>
           </View>
 
           <View style={styles.registerFooter}>
@@ -342,54 +308,6 @@ const styles = StyleSheet.create({
   },
   submitBtnText: {
     ...typography.bodyLarge,
-    color: colors.textInverse,
-    fontWeight: '700',
-  },
-  dividerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginVertical: spacing.lg,
-  },
-  dividerLine: {
-    flex: 1,
-    height: 1,
-    backgroundColor: colors.border,
-  },
-  dividerText: {
-    ...typography.caption,
-    color: colors.textMuted,
-    marginHorizontal: spacing.sm,
-    fontWeight: '600',
-  },
-  quickLoginRow: {
-    flexDirection: 'row',
-    gap: spacing.sm,
-  },
-  quickBtn: {
-    flex: 1,
-    minHeight: 46,
-    borderRadius: radius.md,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: spacing.xs,
-    paddingHorizontal: spacing.sm,
-  },
-  quickCustomerBtn: {
-    backgroundColor: colors.primarySubtle,
-    borderWidth: 1,
-    borderColor: colors.borderStrong,
-  },
-  quickAdminBtn: {
-    backgroundColor: colors.espresso,
-  },
-  quickBtnCustomerText: {
-    ...typography.caption,
-    color: colors.primaryDark,
-    fontWeight: '700',
-  },
-  quickBtnAdminText: {
-    ...typography.caption,
     color: colors.textInverse,
     fontWeight: '700',
   },
